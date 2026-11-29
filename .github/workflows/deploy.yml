@@ -1,0 +1,53 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the built site to the gh-pages branch
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # "development" uses src/environments/environment.ts (useMockApi: true),
+      # so the site runs on dummy data with no backend.
+      # Hashed filenames so browsers don't keep stale bundles after a deploy.
+      - name: Build
+        run: >
+          npx ng build
+          --configuration development
+          --output-hashing all
+          --base-href /${{ github.event.repository.name }}/
+          --output-path dist/ghpages
+
+      # SPA fallback for deep links + skip Jekyll processing.
+      - name: Prepare site
+        run: |
+          cp dist/ghpages/browser/index.html dist/ghpages/browser/404.html
+          touch dist/ghpages/browser/.nojekyll
+
+      - name: Publish to gh-pages
+        working-directory: dist/ghpages/browser
+        run: |
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

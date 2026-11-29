@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the mock-data demo and publish it to the gh-pages branch.
+# Manual fallback for the GitHub Action (.github/workflows/deploy.yml):
+# build with dummy data (development config) and publish to the gh-pages branch.
 # Site: https://iashish027.github.io/Sence-hackathon/
 set -euo pipefail
 
@@ -11,7 +12,7 @@ cd "$(dirname "$0")/.."
 
 # MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting "/Sence-hackathon/"
 # into a Windows filesystem path.
-MSYS_NO_PATHCONV=1 npx ng build --configuration demo --base-href "$BASE_HREF" --output-path dist/ghpages
+MSYS_NO_PATHCONV=1 npx ng build --configuration development --output-hashing all --base-href "$BASE_HREF" --output-path dist/ghpages
 
 grep -q "<base href=\"$BASE_HREF\">" "$OUT/index.html" || { echo "base href mismatch in $OUT/index.html" >&2; exit 1; }
 
