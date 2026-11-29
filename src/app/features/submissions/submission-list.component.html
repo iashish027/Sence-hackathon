@@ -1,0 +1,108 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Submissions</h1>
+      <p class="subtitle">Every submission from Outlook, extracted, scored and checked against appetite.</p>
+    </div>
+    <div class="row">
+      <button class="btn" (click)="exportCsv()"><i class="bi bi-download"></i>Export</button>
+      <a class="btn btn-primary" routerLink="/app/inbox"><i class="bi bi-envelope-plus"></i>Ingest from inbox</a>
+    </div>
+  </div>
+
+  <div class="row wrap mb-12">
+    @for (s of statuses; track s) {
+      <button class="chip" [class.active]="status() === s" (click)="set(status, s)">
+        {{ s === 'all' ? 'All' : statusMeta[s].label }}
+        <span class="count">{{ statusCounts()[s] || 0 }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <div class="input-icon grow" style="max-width: 360px">
+        <i class="bi bi-search"></i>
+        <input class="input" placeholder="Search insured, broker, reference…" [ngModel]="search()" (ngModelChange)="onSearch($event)" />
+      </div>
+      <select class="select" style="width: 200px" [ngModel]="lob()" (ngModelChange)="set(lob, $event)">
+        @for (l of lobs; track l) { <option [value]="l">{{ l === 'all' ? 'All lines of business' : l }}</option> }
+      </select>
+      <select class="select" style="width: 170px" [ngModel]="appetite()" (ngModelChange)="set(appetite, $event)">
+        <option value="all">Any appetite</option>
+        <option value="in">In appetite</option>
+        <option value="borderline">Borderline</option>
+        <option value="out">Out of appetite</option>
+      </select>
+      <label class="row small muted mine">
+        <button class="switch" [class.on]="mine()" (click)="set(mine, !mine())" aria-label="Assigned to me"></button>
+        Assigned to me
+      </label>
+      <div class="ml-auto row gap-16 small muted totals">
+        <span><b class="num">{{ total() }}</b> results</span>
+        <span><b class="num">{{ totals().tiv | money: 'compact' }}</b> TIV</span>
+        <span><b class="num">{{ totals().premium | money: 'compact' }}</b> premium</span>
+        <span><b class="num text-danger">{{ totals().hot }}</b> hot</span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="sortable" (click)="sortBy('insuredName')">Insured <i class="bi" [class]="sortIcon('insuredName')"></i></th>
+            <th>Broker</th>
+            <th class="sortable" (click)="sortBy('triageScore')">Triage <i class="bi" [class]="sortIcon('triageScore')"></i></th>
+            <th>Appetite</th>
+            <th>Status</th>
+            <th class="sortable right" (click)="sortBy('tiv')">TIV / Exposure <i class="bi" [class]="sortIcon('tiv')"></i></th>
+            <th class="sortable right" (click)="sortBy('targetPremium')">Target <i class="bi" [class]="sortIcon('targetPremium')"></i></th>
+            <th>Missing</th>
+            <th class="sortable" (click)="sortBy('receivedAt')">Received <i class="bi" [class]="sortIcon('receivedAt')"></i></th>
+            <th class="sortable" (click)="sortBy('slaDueAt')">SLA <i class="bi" [class]="sortIcon('slaDueAt')"></i></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading() && !items().length) {
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+              <tr><td colspan="10"><div class="skeleton" style="height: 20px"></div></td></tr>
+            }
+          }
+          @for (s of items(); track s.id) {
+            <tr class="clickable" (click)="open(s.id)" [class.dim]="loading()">
+              <td>
+                <div class="row gap-4">
+                  <span class="strong">{{ s.insuredName }}</span>
+                  @if (s.isRenewal) { <span class="pill pill-neutral xs">Renewal</span> }
+                </div>
+                <div class="xs muted">{{ s.reference }} · {{ s.lob }} · {{ s.state }}</div>
+              </td>
+              <td>
+                <div class="small">{{ s.broker.name }}</div>
+                <div class="xs muted">{{ s.broker.agency }}</div>
+              </td>
+              <td><sense-triage [score]="s.triageScore" [band]="s.triageBand" /></td>
+              <td><sense-appetite [fit]="s.appetiteFit" /></td>
+              <td><sense-status [status]="s.status" /></td>
+              <td class="right num">{{ s.tiv | money: 'compact' }}</td>
+              <td class="right num">{{ s.targetPremium | money: 'compact' }}</td>
+              <td>
+                @if (s.missingCount) {
+                  <span class="pill pill-warning"><i class="bi bi-exclamation-triangle"></i>{{ s.missingCount }}</span>
+                } @else {
+                  <span class="text-success"><i class="bi bi-check-circle"></i></span>
+                }
+              </td>
+              <td class="small muted">{{ s.receivedAt | ago }}</td>
+              <td><sense-sla [dueAt]="s.slaDueAt" [closed]="['quoted', 'bound', 'declined'].includes(s.status)" /></td>
+            </tr>
+          } @empty {
+            @if (!loading()) {
+              <tr><td colspan="10"><div class="empty"><i class="bi bi-search"></i>No submissions match these filters</div></td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

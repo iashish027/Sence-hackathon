@@ -1,0 +1,374 @@
+<!-- ================= Announcement ================= -->
+<div class="announce">
+  <span class="pill pill-new">New</span>
+  <span>Sense now lives inside <b>Microsoft Teams</b> and <b>Outlook</b>: nudges and one-click approvals where underwriters already work.</span>
+  <a href="#integrations" (click)="scrollTo('integrations', $event)">See how <i class="bi bi-arrow-right"></i></a>
+</div>
+
+<!-- ================= Hero (dark) ================= -->
+<section class="hero">
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+
+  <nav class="nav wrap-x">
+    <a class="brand" routerLink="/">
+      <span class="sense-mark logo"><i class="bi bi-stars"></i></span>
+      <span class="name">Sense</span>
+    </a>
+    <div class="links" [class.open]="menuOpen()">
+      @for (l of navLinks; track l.id) {
+        <a [href]="'#' + l.id" (click)="scrollTo(l.id, $event)">{{ l.label }}</a>
+      }
+      <a class="btn btn-ghost-light btn-sm mobile-only" routerLink="/app/dashboard">Log in</a>
+    </div>
+    <div class="nav-cta">
+      <a class="login" routerLink="/app/dashboard">Log in</a>
+      <a class="btn btn-light btn-sm" href="#cta" (click)="scrollTo('cta', $event)">Book a demo</a>
+      <button class="burger" (click)="menuOpen.set(!menuOpen())" aria-label="Menu"><i class="bi" [ngClass]="menuOpen() ? 'bi-x-lg' : 'bi-list'"></i></button>
+    </div>
+  </nav>
+
+  <div class="hero-grid wrap-x">
+    <div class="hero-copy">
+      <span class="eyebrow-pill"><i class="bi bi-stars"></i> The AI workbench for commercial underwriters</span>
+      <h1>From broker email to <span class="grad">bound decision</span> in minutes, not days.</h1>
+      <p class="lead">
+        Sense reads every submission that lands in Outlook, extracts the data, checks your appetite, scores the risk and flags what is
+        missing. Then it nudges you in Teams and drafts the quote, referral or decline for your one-click approval.
+      </p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary btn-lg" routerLink="/app/dashboard">Open the workspace <i class="bi bi-arrow-right"></i></a>
+        <a class="btn btn-ghost-light btn-lg" href="#cta" (click)="scrollTo('cta', $event)"><i class="bi bi-calendar2-check"></i> Book a demo</a>
+      </div>
+      <div class="hero-proof">
+        <span><i class="bi bi-microsoft"></i> Built on Microsoft Graph</span>
+        <span><i class="bi bi-shield-check"></i> Human-in-the-loop by design</span>
+        <span><i class="bi bi-buildings"></i> Multi-tenant SaaS</span>
+      </div>
+    </div>
+
+    <!-- Product mock -->
+    <div class="mock">
+      <div class="mock-window">
+        <div class="mw-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="mw-title">Sense · Submission SUB-10482</span>
+        </div>
+
+        <div class="mw-pipeline">
+          @for (s of heroStages; track s; let i = $index) {
+            <span class="stage" [class.done]="i < activeStage()" [class.run]="i === activeStage()">
+              @if (i < activeStage()) { <i class="bi bi-check-lg"></i> } @else if (i === activeStage()) { <i class="bi bi-arrow-repeat spin"></i> } @else { <i class="bi bi-circle"></i> }
+              {{ s }}
+            </span>
+          }
+        </div>
+
+        <div class="mw-body">
+          <div class="mw-head">
+            <div>
+              <div class="mw-insured">Harborview Cold Storage LLC</div>
+              <div class="mw-sub">Commercial Property · Savannah, GA · $48.2M TIV · 6 locations</div>
+              <div class="row gap-4 mt-8 wrap">
+                <span class="pill pill-success"><i class="bi bi-check-circle-fill"></i>In appetite</span>
+                <span class="pill pill-danger"><i class="bi bi-fire"></i>Hot</span>
+                <span class="pill pill-warning"><i class="bi bi-clock"></i>7h to SLA</span>
+              </div>
+            </div>
+            <sense-score-ring [value]="88" [size]="70" label="TRIAGE" color="#e5484d" />
+          </div>
+
+          <div class="mw-cols">
+            <div class="mw-card">
+              <div class="mw-label"><i class="bi bi-clipboard-data"></i> Extracted</div>
+              <div class="field"><span>Occupancy</span><b>Cold storage</b><em>98%</em></div>
+              <div class="field"><span>Construction</span><b>MNC</b><em>96%</em></div>
+              <div class="field"><span>Sprinklered</span><b>91% TIV</b><em>94%</em></div>
+              <div class="field"><span>5-yr loss ratio</span><b>6%</b><em>97%</em></div>
+            </div>
+            <div class="mw-card">
+              <div class="mw-label"><i class="bi bi-question-diamond"></i> Missing info</div>
+              <div class="miss"><i class="bi bi-exclamation-circle-fill text-danger"></i> Roof age, Loc 3 & 5</div>
+              <div class="miss"><i class="bi bi-dash-circle text-warning"></i> Spoilage sub-limit</div>
+              <button class="mini-btn"><i class="bi bi-envelope"></i> Request from broker</button>
+            </div>
+          </div>
+
+          <div class="mw-summary">
+            <i class="bi bi-stars"></i>
+            <span><b>Risk summary:</b> Well-protected cold-storage portfolio with modest coastal wind exposure. Recommend quoting within 24h.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- floating Teams nudge -->
+      <div class="float teams-card">
+        <div class="fc-head"><i class="bi bi-microsoft-teams"></i> Sense · Teams <span class="now">now</span></div>
+        <div class="fc-title"><i class="bi bi-alarm-fill text-danger"></i> SLA breached: Northwind renewal</div>
+        <div class="fc-body">Renewal quote at +4.6% is ready for you.</div>
+        <div class="fc-actions"><span class="fb primary">Prepare quote</span><span class="fb">Open</span></div>
+      </div>
+
+      <!-- floating approval card -->
+      <div class="float approve-card">
+        <div class="fc-head"><i class="bi bi-shield-check"></i> Approval needed</div>
+        <div class="fc-title">Quote: $228,500</div>
+        <div class="fc-body">Drafted by Sense Agent · 91% confidence</div>
+        <div class="fc-actions"><span class="fb ghost">Edit</span><span class="fb success"><i class="bi bi-check2"></i> Approve & send</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workflow chip strip -->
+  <div class="chips-strip">
+    <div class="chips-track">
+      @for (w of workflows; track w.label) {
+        <span class="wchip"><i class="bi" [ngClass]="w.icon"></i>{{ w.label }}</span>
+      }
+      @for (w of workflows; track w.label + '-dup') {
+        <span class="wchip" aria-hidden="true"><i class="bi" [ngClass]="w.icon"></i>{{ w.label }}</span>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ================= Segments ================= -->
+<section class="segments wrap-x">
+  <p class="eyebrow center">Built as a product for every kind of risk-bearing team</p>
+  <div class="seg-row">
+    @for (s of segments; track s) {
+      <span class="seg">{{ s }}</span>
+    }
+  </div>
+</section>
+
+<!-- ================= Problem + stats ================= -->
+<section class="section wrap-x">
+  <div class="sec-head">
+    <span class="eyebrow">The problem</span>
+    <h2>Underwriters are drowning in inboxes, not underwriting.</h2>
+    <p class="muted">Most of an underwriter's day goes to reading, re-keying and chasing. The judgement work gets what is left.</p>
+  </div>
+  <div class="grid grid-3 mt-24">
+    @for (p of problems; track p.title) {
+      <div class="card prob">
+        <span class="ic"><i class="bi" [ngClass]="p.icon"></i></span>
+        <h3>{{ p.title }}</h3>
+        <p class="muted">{{ p.body }}</p>
+      </div>
+    }
+  </div>
+  <div class="stats mt-24">
+    @for (s of stats; track s.label) {
+      <div class="stat">
+        <div class="sv">{{ s.value }} <span>{{ s.unit }}</span></div>
+        <div class="sl">{{ s.label }}</div>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- ================= Platform ================= -->
+<section class="section alt" id="platform">
+  <div class="wrap-x">
+    <div class="sec-head">
+      <span class="eyebrow">One workspace, every submission</span>
+      <h2>Everything you need to decide, before you open the attachments.</h2>
+    </div>
+    <div class="grid grid-2 mt-24">
+      @for (f of features; track f.title) {
+        <div class="card feat">
+          <span class="ic"><i class="bi" [ngClass]="f.icon"></i></span>
+          <h3>{{ f.title }}</h3>
+          <p class="muted">{{ f.body }}</p>
+          <ul>
+            @for (pt of f.points; track pt) {
+              <li><i class="bi bi-check2"></i>{{ pt }}</li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ================= How it works ================= -->
+<section class="section wrap-x" id="how">
+  <div class="sec-head">
+    <span class="eyebrow">How it works</span>
+    <h2>A pipeline that starts the moment the email lands.</h2>
+    <p class="muted">No portals for brokers to learn and no forwarding rules for underwriters to remember.</p>
+  </div>
+  <div class="steps mt-24">
+    @for (s of steps; track s.title; let i = $index) {
+      <div class="step">
+        <div class="step-num">{{ i + 1 }}</div>
+        <span class="ic"><i class="bi" [ngClass]="s.icon"></i></span>
+        <h3>{{ s.title }}</h3>
+        <p class="muted small">{{ s.body }}</p>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- ================= Integrations ================= -->
+<section class="section dark" id="integrations">
+  <div class="wrap-x int-grid">
+    <div>
+      <span class="eyebrow light">Outlook & Teams, natively</span>
+      <h2>Sense comes to you, wherever you already work.</h2>
+      <p class="lead-sm">
+        Proactive nudges arrive in Teams and Outlook at the right moment, with the next action already prepared. Ask questions in
+        the Teams chat and get answers grounded in the submission file.
+      </p>
+      <div class="int-badges">
+        <div class="int"><i class="bi bi-microsoft" style="color:#4aa3ff"></i><div><b>Outlook</b><span>Shared-mailbox ingestion, in-thread replies</span></div></div>
+        <div class="int"><i class="bi bi-microsoft-teams" style="color:#a3a6ff"></i><div><b>Teams</b><span>Sense bot, adaptive cards, one-click approvals</span></div></div>
+        <div class="int"><i class="bi bi-plug" style="color:#5eead4"></i><div><b>Your stack</b><span>Rating, policy admin, CAT models via API</span></div></div>
+      </div>
+    </div>
+    <div class="nudge-stack">
+      @for (n of nudges; track n.title; let i = $index) {
+        <div class="nudge" [style.animation-delay.ms]="i * 120">
+          <span class="n-ic" [ngClass]="'t-' + n.tone"><i class="bi" [ngClass]="n.icon"></i></span>
+          <div class="grow">
+            <div class="n-title">{{ n.title }}</div>
+            <div class="n-body">{{ n.body }}</div>
+          </div>
+          <i class="bi bi-microsoft-teams n-ch"></i>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ================= Agents (HITL) ================= -->
+<section class="section wrap-x" id="agents">
+  <div class="agents-grid">
+    <div>
+      <span class="eyebrow">Agentic actions, human in the loop</span>
+      <h2>Agents prepare the work. You make the call.</h2>
+      <p class="muted mt-8">
+        Ask in Outlook, Teams or the Sense workspace: <i>"Prepare a quote for Harborview"</i> or <i>"Draft a decline for Bayou"</i>.
+        Sense drafts it, shows its reasoning, and waits. Nothing is sent or committed until you approve it with one click.
+      </p>
+      <div class="grid grid-2 mt-24 gap-12">
+        @for (a of agentActions; track a.title) {
+          <div class="mini-feat">
+            <i class="bi" [ngClass]="a.icon"></i>
+            <div>
+              <div class="strong">{{ a.title }}</div>
+              <div class="small muted">{{ a.body }}</div>
+            </div>
+          </div>
+        }
+      </div>
+      <a class="btn btn-primary mt-24" routerLink="/app/sense"><i class="bi bi-stars"></i> Try Ask Sense</a>
+    </div>
+
+    <div class="chat-mock card">
+      <div class="cm-head"><span class="sense-mark cm-logo"><i class="bi bi-stars"></i></span> Ask Sense</div>
+      <div class="cm-body">
+        <div class="cm-user">Bayou Petrochem: in appetite? If not, draft a decline.</div>
+        <div class="cm-bot">
+          <div class="cm-tools"><i class="bi bi-check-circle-fill text-success"></i> Read SUB-10479 · Checked guidelines · Drafted letter</div>
+          <p>No. Petrochemical processing is a <b>prohibited class</b> and 100% of TIV sits in Tier 1 wind. I've drafted a constructive decline that points the broker to our target classes.</p>
+          <div class="cm-action">
+            <div class="row-between">
+              <span class="strong small"><i class="bi bi-x-octagon text-danger"></i> Decline letter</span>
+              <span class="xs faint">96% confidence</span>
+            </div>
+            <div class="xs muted mt-4"><i class="bi bi-shield-check text-success"></i> On approval: replies in the broker's Outlook thread & sets status to Declined</div>
+            <div class="row gap-4 mt-8">
+              <span class="fb ghost dark-t">Reject</span>
+              <span class="fb ghost dark-t">Edit</span>
+              <span class="fb primary ml-auto"><i class="bi bi-check2"></i> Approve & send</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Security ================= -->
+<section class="section alt" id="security">
+  <div class="wrap-x">
+    <div class="sec-head">
+      <span class="eyebrow">Security & control</span>
+      <h2>Enterprise-grade by default. Your guardrails, your data.</h2>
+    </div>
+    <div class="grid grid-3 mt-24">
+      @for (s of security; track s.title) {
+        <div class="sec-item">
+          <i class="bi" [ngClass]="s.icon"></i>
+          <div>
+            <div class="strong">{{ s.title }}</div>
+            <div class="small muted mt-4">{{ s.body }}</div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ================= Testimonials ================= -->
+<section class="section wrap-x">
+  <div class="sec-head">
+    <span class="eyebrow">What underwriting teams say</span>
+    <h2>Less re-keying. More underwriting.</h2>
+  </div>
+  <div class="grid grid-3 mt-24">
+    @for (t of testimonials; track t.name) {
+      <figure class="card quote">
+        <i class="bi bi-quote q-ic"></i>
+        <blockquote>{{ t.quote }}</blockquote>
+        <figcaption><b>{{ t.name }}</b><span>{{ t.org }}</span></figcaption>
+      </figure>
+    }
+  </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section class="cta-wrap wrap-x" id="cta">
+  <div class="cta">
+    <div class="glow g3"></div>
+    <h2>Ready to give every underwriter a team of agents?</h2>
+    <p>Connect a shared mailbox and see your own submissions triaged in under an hour.</p>
+    <div class="hero-ctas center">
+      <a class="btn btn-light btn-lg" routerLink="/app/dashboard">Open the workspace <i class="bi bi-arrow-right"></i></a>
+      <a class="btn btn-ghost-light btn-lg" href="mailto:hello&#64;sense.example"><i class="bi bi-calendar2-check"></i> Book a demo</a>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Footer ================= -->
+<footer class="footer">
+  <div class="wrap-x foot-grid">
+    <div>
+      <a class="brand" routerLink="/">
+        <span class="sense-mark logo"><i class="bi bi-stars"></i></span>
+        <span class="name dark">Sense</span>
+      </a>
+      <p class="small muted mt-8">The AI workbench for commercial underwriters.</p>
+    </div>
+    <div>
+      <div class="f-h">Product</div>
+      @for (l of navLinks; track l.id) {
+        <a [href]="'#' + l.id" (click)="scrollTo(l.id, $event)">{{ l.label }}</a>
+      }
+    </div>
+    <div>
+      <div class="f-h">Solutions</div>
+      <a>Carriers</a><a>MGAs</a><a>Wholesalers</a><a>Program administrators</a>
+    </div>
+    <div>
+      <div class="f-h">Company</div>
+      <a>About</a><a>Careers</a><a>Trust center</a><a>Contact</a>
+    </div>
+  </div>
+  <div class="wrap-x foot-bottom">
+    <span>© {{ year }} Sense. All rights reserved.</span>
+    <span class="row gap-12"><span class="pill pill-neutral"><i class="bi bi-shield-check"></i>SOC 2 Type II (in progress)</span><a>Privacy</a><a>Terms</a></span>
+  </div>
+</footer>

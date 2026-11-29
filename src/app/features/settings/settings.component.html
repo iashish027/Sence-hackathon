@@ -1,0 +1,229 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Settings</h1>
+      <p class="subtitle">Connect Microsoft 365 and your core systems, and tune the appetite rules Sense applies to every submission.</p>
+    </div>
+  </div>
+
+  <div class="tabs mb-16">
+    <button [class.active]="tab() === 'integrations'" (click)="tab.set('integrations')">
+      <i class="bi bi-plug"></i>Integrations <span class="count">{{ connectedCount() }}/{{ integrations().length }}</span>
+    </button>
+    <button [class.active]="tab() === 'guidelines'" (click)="tab.set('guidelines')">
+      <i class="bi bi-list-check"></i>Appetite guidelines <span class="count">{{ guidelines().length }}</span>
+    </button>
+    <button [class.active]="tab() === 'workspace'" (click)="tab.set('workspace')"><i class="bi bi-building"></i>Workspace</button>
+  </div>
+
+  @switch (tab()) {
+    @case ('integrations') {
+      @if (loadingIntegrations()) {
+        <div class="grid grid-2">
+          @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton" style="height: 170px"></div> }
+        </div>
+      } @else {
+        <div class="grid grid-2">
+          @for (i of integrations(); track i.id) {
+            <div class="card integ fade-up" [class.ms]="i.id === 'outlook' || i.id === 'teams'">
+              <div class="card-body col gap-12">
+                <div class="row gap-12">
+                  <span class="logo" [ngClass]="'logo-' + i.id"><i class="bi" [ngClass]="icons[i.id]"></i></span>
+                  <div class="grow min0">
+                    <div class="row gap-8 wrap">
+                      <h3>{{ i.name }}</h3>
+                      @switch (i.health) {
+                        @case ('healthy') { <span class="pill pill-success"><span class="dot"></span>Healthy</span> }
+                        @case ('degraded') { <span class="pill pill-warning"><span class="dot"></span>Degraded</span> }
+                        @default { <span class="pill pill-neutral"><span class="dot"></span>Not connected</span> }
+                      }
+                    </div>
+                    <p class="small muted mt-4">{{ i.description }}</p>
+                  </div>
+                </div>
+
+                @if (i.connected) {
+                  <dl class="kv">
+                    <dt>Account</dt><dd class="truncate">{{ i.account }}</dd>
+                    <dt>Last sync</dt><dd>{{ i.lastSyncAt | ago }}</dd>
+                    @if (i.id === 'outlook') {
+                      <dt>Monitored mailbox</dt><dd class="mono">{{ env.microsoft.submissionsMailbox }}</dd>
+                    }
+                  </dl>
+                }
+
+                @if (i.scopes?.length) {
+                  <div class="row wrap gap-4">
+                    <span class="xs faint">Graph scopes</span>
+                    @for (s of i.scopes; track s) { <span class="scope mono">{{ s }}</span> }
+                  </div>
+                }
+
+                @if (i.id === 'outlook') {
+                  <div class="note">
+                    <i class="bi bi-info-circle"></i>
+                    <span>A Microsoft Graph change-notification subscription on the inbox triggers the Sense pipeline for every new email: classify, extract, enrich, appetite, triage, then route.</span>
+                  </div>
+                }
+                @if (i.id === 'teams') {
+                  <div class="note">
+                    <i class="bi bi-info-circle"></i>
+                    <span>The Sense bot (Bot Framework) posts proactive nudges and approval requests as Adaptive Cards and accepts one-click actions and questions in chat.</span>
+                  </div>
+                }
+
+                <div class="row mt-4">
+                  @if (i.connected) {
+                    <button class="btn btn-sm" disabled title="Available once the backend is connected"><i class="bi bi-arrow-repeat"></i>Sync now</button>
+                  }
+                  <button class="btn btn-sm ml-auto" [ngClass]="i.connected ? 'btn-danger-ghost' : 'btn-primary'" (click)="toggleConnection(i)" [disabled]="busy() === i.id">
+                    @if (busy() === i.id) {
+                      <i class="bi bi-arrow-repeat spin"></i>{{ i.connected ? 'Disconnecting…' : 'Connecting…' }}
+                    } @else if (i.connected) {
+                      <i class="bi bi-x-circle"></i>Disconnect
+                    } @else {
+                      <i class="bi bi-plug"></i>Connect
+                    }
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    @case ('guidelines') {
+      <div class="card">
+        <div class="card-header wrap">
+          <h3><i class="bi bi-list-check"></i>Underwriting appetite rules</h3>
+          <select class="select lob-select" [ngModel]="lobFilter()" (ngModelChange)="lobFilter.set($event)">
+            <option value="all">All lines of business</option>
+            @for (l of lobs; track l) { <option [value]="l">{{ l }}</option> }
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Rule</th><th>Type</th><th class="right">Enabled</th></tr>
+            </thead>
+            <tbody>
+              @for (grp of guidelineGroups(); track grp.lob) {
+                <tr class="grp"><td colspan="3"><span class="eyebrow">{{ grp.lob }}</span> <span class="xs faint">· {{ grp.items.length }} rule{{ grp.items.length === 1 ? '' : 's' }}</span></td></tr>
+                @for (g of grp.items; track g.id) {
+                  <tr [class.off]="!g.enabled">
+                    <td>{{ g.rule }}</td>
+                    <td>
+                      @if (g.type === 'hard') {
+                        <span class="pill pill-danger" title="Failing a hard rule makes the submission out of appetite"><i class="bi bi-slash-circle"></i>Hard</span>
+                      } @else {
+                        <span class="pill pill-warning" title="Soft rules produce warnings and lower the appetite score"><i class="bi bi-exclamation-triangle"></i>Soft</span>
+                      }
+                    </td>
+                    <td class="right"><button class="switch" [class.on]="g.enabled" (click)="toggleGuideline(g)" [attr.aria-label]="'Toggle rule'"></button></td>
+                  </tr>
+                }
+              } @empty {
+                <tr><td colspan="3"><div class="empty">No rules for this line of business yet.</div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="card-footer">
+          <form class="add-rule" (ngSubmit)="addRule()">
+            <select class="select" name="lob" [(ngModel)]="newRule.lob">
+              @for (l of lobs; track l) { <option [value]="l">{{ l }}</option> }
+            </select>
+            <input class="input grow" name="rule" [(ngModel)]="newRule.rule" placeholder="e.g. Vacant buildings > 60 days are ineligible" />
+            <div class="segmented">
+              <button type="button" [class.active]="newRule.type === 'hard'" (click)="newRule.type = 'hard'">Hard</button>
+              <button type="button" [class.active]="newRule.type === 'soft'" (click)="newRule.type = 'soft'">Soft</button>
+            </div>
+            <button class="btn btn-primary" type="submit" [disabled]="!newRule.rule.trim()"><i class="bi bi-plus-lg"></i>Add rule</button>
+          </form>
+        </div>
+      </div>
+    }
+
+    @case ('workspace') {
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-header"><h3><i class="bi bi-building"></i>Tenant</h3></div>
+          <div class="card-body">
+            <div class="row gap-12 mb-16">
+              <span class="tenant-logo">{{ env.tenant.logoText }}</span>
+              <div>
+                <div class="strong">{{ env.tenant.name }}</div>
+                <div class="xs muted">Tenant ID <span class="mono">{{ env.tenant.id }}</span></div>
+              </div>
+            </div>
+            <p class="small muted">
+              Sense is multi-tenant. Each carrier or MGA has its own mailbox, Teams app installation, appetite rules and branding.
+              The tenant is sent on every API call as <code class="mono">X-Tenant-Id</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3><i class="bi bi-person-badge"></i>Your profile</h3></div>
+          <div class="card-body">
+            @if (session.user(); as u) {
+              <div class="row gap-12 mb-16">
+                <span class="avatar avatar-lg">{{ u.initials }}</span>
+                <div>
+                  <div class="strong">{{ u.name }}</div>
+                  <div class="xs muted">{{ u.title }} · {{ u.email }}</div>
+                </div>
+              </div>
+              <dl class="kv">
+                <dt>Authority limit</dt><dd>{{ u.authorityLimit | money }}</dd>
+                <dt>Lines of business</dt>
+                <dd>
+                  <div class="row wrap gap-4">
+                    @for (l of u.lobs; track l) { <span class="pill pill-primary">{{ l }}</span> }
+                  </div>
+                </dd>
+              </dl>
+            } @else {
+              <div class="skeleton" style="height: 90px"></div>
+            }
+          </div>
+        </div>
+
+        <div class="card env-card">
+          <div class="card-header"><h3><i class="bi bi-hdd-network"></i>Environment &amp; backend</h3></div>
+          <div class="card-body col gap-12">
+            <dl class="kv">
+              <dt>Data source</dt>
+              <dd>
+                @if (env.useMockApi) {
+                  <span class="pill pill-warning"><i class="bi bi-database"></i>Mock API (demo data)</span>
+                } @else {
+                  <span class="pill pill-success"><i class="bi bi-cloud-check"></i>Live backend</span>
+                }
+              </dd>
+              <dt>API base URL</dt><dd class="mono">{{ env.apiBaseUrl }}</dd>
+              <dt>Graph endpoint</dt><dd class="mono">{{ env.microsoft.graphBaseUrl }}</dd>
+              <dt>Production build</dt><dd>{{ env.production ? 'Yes' : 'No' }}</dd>
+            </dl>
+            <div class="callout">
+              <i class="bi bi-lightbulb"></i>
+              <div class="small">
+                <b>Switching to the real backend</b>
+                <ol>
+                  <li>Set <code class="mono">useMockApi: false</code> and <code class="mono">apiBaseUrl</code> in <code class="mono">src/environments/environment.base.ts</code> (production builds already use the live API).</li>
+                  <li>Every screen depends on the abstract APIs in <code class="mono">core/api/api.contracts.ts</code>. <code class="mono">core/api/api.providers.ts</code> swaps the mock classes for the HTTP ones, and you can migrate one API at a time.</li>
+                  <li>Adapt any DTO differences in <code class="mono">core/api/http/mappers.ts</code>. Components stay unchanged.</li>
+                  <li>Wire MSAL in <code class="mono">core/auth/auth.service.ts</code> for Entra ID SSO and Graph tokens.</li>
+                </ol>
+              </div>
+            </div>
+            @if (env.useMockApi) {
+              <button class="btn btn-danger-ghost btn-sm" style="align-self: flex-start" (click)="resetDemo()"><i class="bi bi-arrow-counterclockwise"></i>Reset demo data</button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  }
+</div>

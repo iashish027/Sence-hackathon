@@ -1,0 +1,137 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Nudges</h1>
+      <p class="subtitle">
+        Proactive alerts Sense pushes to you in Teams, Outlook and here: SLA breaches, referrals, broker follow-ups, renewals and status changes.
+      </p>
+    </div>
+    <div class="row">
+      @if (criticalCount() > 0) {
+        <span class="pill pill-danger"><i class="bi bi-alarm-fill"></i>{{ criticalCount() }} critical</span>
+      }
+      <button class="btn" (click)="store.markAllRead()" [disabled]="store.unreadCount() === 0">
+        <i class="bi bi-check2-all"></i>Mark all read
+      </button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="col gap-16 min0">
+      <div class="row wrap gap-8">
+        @for (f of filters; track f.id) {
+          <button class="chip" [class.active]="active() === f.id" (click)="active.set(f.id)">
+            {{ f.label }} <span class="count">{{ counts()[f.id] }}</span>
+          </button>
+        }
+        <label class="row ml-auto small muted unread-toggle">
+          <button class="switch" [class.on]="unreadOnly()" (click)="unreadOnly.set(!unreadOnly())" aria-label="Unread only"></button>
+          Unread only
+        </label>
+      </div>
+
+      <div class="card">
+        @if (store.loading()) {
+          <div class="card-body col gap-12">
+            <div class="skeleton" style="height: 56px"></div>
+            <div class="skeleton" style="height: 56px"></div>
+            <div class="skeleton" style="height: 56px"></div>
+          </div>
+        } @else {
+          @for (n of items(); track n.id) {
+            <article class="nudge fade-up" [class.unread]="!n.read" [ngClass]="'sev-' + n.severity">
+              <span class="ic"><i class="bi" [ngClass]="icons[n.type]"></i></span>
+              <div class="grow min0">
+                <div class="row-between wrap">
+                  <div class="row gap-8 min0">
+                    @if (!n.read) { <span class="dot" title="Unread"></span> }
+                    <span class="strong">{{ n.title }}</span>
+                  </div>
+                  <span class="xs faint nowrap">{{ n.at | ago }}</span>
+                </div>
+                <p class="small muted mt-4">{{ n.body }}</p>
+                <div class="row wrap gap-8 mt-8">
+                  <span class="xs faint">Delivered via</span>
+                  @for (c of n.deliveredVia; track c) {
+                    <sense-channel [channel]="c" />
+                  }
+                  @if (n.submissionId) {
+                    <a class="xs ref" [routerLink]="['/app/submissions', n.submissionId]"><i class="bi bi-folder2-open"></i>{{ n.submissionRef }}</a>
+                  }
+                </div>
+              </div>
+              <div class="acts">
+                @if (n.suggestedAction; as sa) {
+                  <button class="btn btn-soft btn-sm" (click)="runSuggested(n)" [disabled]="busyId() === n.id">
+                    @if (busyId() === n.id) { <i class="bi bi-arrow-repeat spin"></i>Preparing… }
+                    @else { <i class="bi" [ngClass]="sa.kind === 'open' ? 'bi-box-arrow-up-right' : 'bi-stars'"></i>{{ sa.label }} }
+                  </button>
+                }
+                <div class="row gap-4">
+                  <button class="btn btn-ghost btn-sm" title="Snooze 4 hours" (click)="store.snooze(n.id, 4)"><i class="bi bi-moon"></i>Snooze 4h</button>
+                  @if (!n.read) {
+                    <button class="btn btn-ghost btn-sm btn-icon" title="Mark read" (click)="store.markRead(n.id)"><i class="bi bi-check2"></i></button>
+                  }
+                </div>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty"><i class="bi bi-bell-slash"></i>No nudges here. You're all caught up.</div>
+          }
+        }
+      </div>
+    </section>
+
+    <aside class="col gap-16">
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="bi bi-sliders"></i>Delivery rules</h3>
+        </div>
+        <div class="rules">
+          @for (r of rules(); track r.id) {
+            <div class="rule" [class.off]="!r.enabled">
+              <div class="row-between">
+                <span class="strong small">{{ r.name }}</span>
+                <button class="switch" [class.on]="r.enabled" (click)="toggleRule(r)" [attr.aria-label]="'Toggle ' + r.name"></button>
+              </div>
+              <div class="xs muted mt-4">
+                {{ r.description }}
+                @if (r.threshold) { <span class="faint"> · {{ r.threshold }}</span> }
+              </div>
+              <div class="row gap-4 mt-8">
+                @for (c of channels; track c.id) {
+                  <button class="ch-toggle" [class.on]="r.channels.includes(c.id)" [disabled]="!r.enabled" (click)="toggleChannel(r, c.id)" [title]="c.label">
+                    <i class="bi" [ngClass]="c.icon"></i>{{ c.label }}
+                  </button>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="card-body col gap-8">
+              <div class="skeleton" style="height: 48px"></div>
+              <div class="skeleton" style="height: 48px"></div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><i class="bi bi-broadcast"></i>How nudges reach you</h3></div>
+        <div class="card-body col gap-12 small">
+          <div class="how">
+            <span class="hi pill-primary"><i class="bi bi-lightning-charge"></i></span>
+            <div><b>Real-time stream:</b> the Sense backend pushes nudges to this app over SSE (<code class="mono">/nudges/stream</code>) as soon as a rule fires.</div>
+          </div>
+          <div class="how">
+            <span class="hi pill-teams"><i class="bi bi-microsoft-teams"></i></span>
+            <div><b>Teams:</b> the Sense bot sends proactive Adaptive Cards with one-click actions (approve, prepare, open).</div>
+          </div>
+          <div class="how">
+            <span class="hi pill-outlook"><i class="bi bi-microsoft"></i></span>
+            <div><b>Outlook:</b> digest emails and in-thread reminders via Microsoft Graph (<code class="mono">Mail.Send</code>).</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

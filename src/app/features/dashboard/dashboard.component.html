@@ -1,0 +1,203 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <div class="eyebrow">{{ today }}</div>
+      <h1 class="mt-4">{{ greeting }}, {{ firstName() }} 👋</h1>
+      <p class="subtitle">Here's what's happening across your submissions.</p>
+    </div>
+    <div class="row">
+      <div class="segmented">
+        @for (r of ['7d', '30d', '90d']; track r) {
+          <button [class.active]="range() === r" (click)="setRange($any(r))">{{ r === '7d' ? '7 days' : r === '30d' ? '30 days' : '90 days' }}</button>
+        }
+      </div>
+      <a class="btn" routerLink="/app/inbox"><i class="bi bi-envelope-paper"></i>Inbox</a>
+    </div>
+  </div>
+
+  <!-- ===== Sense briefing ===== -->
+  <section class="briefing fade-up">
+    <span class="sense-mark bm"><i class="bi bi-stars"></i></span>
+    <div class="grow">
+      <div class="strong">Sense briefing</div>
+      <p class="muted small mt-4">
+        @if (breached().length) {
+          <b class="text-danger">{{ breached()[0].insuredName }}</b> has breached its SLA.
+        }
+        {{ queuedMail().length }} new email{{ queuedMail().length === 1 ? '' : 's' }} waiting for the pipeline,
+        {{ approvals.pendingCount() }} draft{{ approvals.pendingCount() === 1 ? '' : 's' }} ready for approval and
+        {{ slaRisk().length }} submission{{ slaRisk().length === 1 ? '' : 's' }} due within 12h.
+      </p>
+      <div class="row wrap mt-12">
+        <a class="chip" routerLink="/app/inbox"><i class="bi bi-microsoft" style="color: var(--outlook)"></i>{{ queuedMail().length }} new in Outlook</a>
+        <a class="chip" routerLink="/app/approvals"><i class="bi bi-shield-check"></i>{{ approvals.pendingCount() }} approvals waiting</a>
+        <a class="chip" routerLink="/app/submissions"><i class="bi bi-alarm"></i>{{ slaRisk().length }} SLA at risk</a>
+        <a class="chip" routerLink="/app/nudges"><i class="bi bi-bell"></i>{{ nudges.unreadCount() }} unread nudges</a>
+      </div>
+    </div>
+    <button class="btn btn-primary" (click)="panel.show({ prompt: 'What should I focus on today?' })"><i class="bi bi-stars"></i>Plan my day</button>
+  </section>
+
+  <!-- ===== KPIs ===== -->
+  <section class="grid grid-4 mt-16">
+    @if (summary(); as s) {
+      @for (k of s.kpis; track k.id) {
+        <div class="card kpi fade-up">
+          <div class="row-between">
+            <span class="kpi-icon"><i class="bi" [ngClass]="kpiIcon(k.id)"></i></span>
+            <span class="delta" [class.good]="isGood(k)" [class.bad]="!isGood(k)">
+              <i class="bi" [ngClass]="k.delta >= 0 ? 'bi-arrow-up-right' : 'bi-arrow-down-right'"></i>{{ k.delta > 0 ? '+' : '' }}{{ k.delta.toFixed(1) }}%
+            </span>
+          </div>
+          <div class="kpi-val num">{{ formatKpi(k) }}</div>
+          <div class="row-between">
+            <span class="muted small">{{ k.label }}</span>
+            <sense-sparkline [data]="k.trend" [width]="90" [height]="28" [color]="isGood(k) ? '#12a46b' : '#e5484d'" />
+          </div>
+        </div>
+      }
+    } @else {
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="card kpi"><div class="skeleton" style="height: 90px"></div></div>
+      }
+    }
+  </section>
+
+  <!-- ===== Priority queue + nudges ===== -->
+  <section class="split mt-16">
+    <div class="card">
+      <div class="card-header">
+        <h3><i class="bi bi-lightning-charge"></i>My priority queue</h3>
+        <a class="btn btn-ghost btn-sm" routerLink="/app/submissions">View all <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Insured</th>
+              <th>Triage</th>
+              <th>Appetite</th>
+              <th>Status</th>
+              <th class="right">Premium</th>
+              <th>SLA</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (queueLoading()) {
+              @for (i of [1, 2, 3, 4]; track i) {
+                <tr><td colspan="6"><div class="skeleton" style="height: 18px"></div></td></tr>
+              }
+            }
+            @for (s of openQueue(); track s.id) {
+              <tr class="clickable" (click)="open(s.id)">
+                <td>
+                  <div class="strong">{{ s.insuredName }}</div>
+                  <div class="xs muted">{{ s.lob }} · {{ s.state }} · {{ s.broker.agency }}</div>
+                </td>
+                <td><sense-triage [score]="s.triageScore" [band]="s.triageBand" /></td>
+                <td><sense-appetite [fit]="s.appetiteFit" /></td>
+                <td><sense-status [status]="s.status" /></td>
+                <td class="right num">{{ s.targetPremium | money: 'compact' }}</td>
+                <td><sense-sla [dueAt]="s.slaDueAt" [closed]="s.status === 'quoted'" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3><i class="bi bi-bell"></i>Proactive nudges</h3>
+        <a class="btn btn-ghost btn-sm" routerLink="/app/nudges">All</a>
+      </div>
+      <div class="nudge-list">
+        @for (n of nudges.visible().slice(0, 6); track n.id) {
+          <a class="nudge" [routerLink]="n.submissionId ? ['/app/submissions', n.submissionId] : ['/app/nudges']" (click)="nudges.markRead(n.id)">
+            <span class="nicon" [ngClass]="'sev-' + n.severity"><i class="bi" [ngClass]="icons[n.type]"></i></span>
+            <span class="grow">
+              <span class="small strong d-block" [class.unread]="!n.read">{{ n.title }}</span>
+              <span class="xs muted d-block">{{ n.at | ago }} ·
+                @for (c of n.deliveredVia; track c) { <i class="bi" [ngClass]="c === 'teams' ? 'bi-microsoft-teams' : c === 'outlook' ? 'bi-microsoft' : 'bi-window'"></i> }
+              </span>
+            </span>
+          </a>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Charts ===== -->
+  <section class="grid charts mt-16">
+    <div class="card">
+      <div class="card-header"><h3><i class="bi bi-bar-chart"></i>Submission volume</h3><span class="xs faint">last 8 weeks</span></div>
+      <div class="card-body">
+        @if (summary(); as s) {
+          <sense-bar-chart [data]="$any(s.weeklyVolume)" [series]="[{ key: 'received', label: 'Received', color: '#c9c3fb' }, { key: 'quoted', label: 'Quoted', color: '#5245e4' }]" />
+        } @else { <div class="skeleton" style="height: 220px"></div> }
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3><i class="bi bi-funnel"></i>Conversion funnel</h3></div>
+      <div class="card-body">
+        @if (summary(); as s) { <sense-funnel [data]="s.funnel" /> } @else { <div class="skeleton" style="height: 160px"></div> }
+        @if (summary(); as s) {
+          <div class="auto mt-16">
+            <div><div class="xs faint">Auto-extracted</div><div class="strong">{{ s.automation.autoExtracted }}%</div></div>
+            <div><div class="xs faint">Avg. confidence</div><div class="strong">{{ (s.automation.avgExtractionConfidence * 100).toFixed(0) }}%</div></div>
+            <div><div class="xs faint">UW hours saved</div><div class="strong">{{ s.automation.hoursSaved }}h</div></div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="grid grid-3 mt-16">
+    <div class="card">
+      <div class="card-header"><h3><i class="bi bi-bullseye"></i>Appetite fit</h3></div>
+      <div class="card-body">
+        @if (summary()) { <sense-donut [segments]="appetiteSegments()" centerLabel="submissions" /> } @else { <div class="skeleton" style="height: 128px"></div> }
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3><i class="bi bi-thermometer-half"></i>Triage mix</h3></div>
+      <div class="card-body">
+        @if (summary()) { <sense-donut [segments]="triageSegments()" centerLabel="scored" /> } @else { <div class="skeleton" style="height: 128px"></div> }
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3><i class="bi bi-layers"></i>By line of business</h3></div>
+      <div class="card-body lob">
+        @for (l of summary()?.byLob ?? []; track l.lob) {
+          <div class="lob-row">
+            <div class="row-between small"><span>{{ l.lob }}</span><span class="strong num">{{ l.count }}</span></div>
+            <div class="progress"><span [style.width.%]="(l.count / lobMax()) * 100"></span></div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Approvals ===== -->
+  <section class="card mt-16">
+    <div class="card-header">
+      <h3><i class="bi bi-shield-check"></i>Waiting for your approval</h3>
+      <a class="btn btn-ghost btn-sm" routerLink="/app/approvals">Open approvals <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="approvals">
+      @for (a of approvals.pending().slice(0, 4); track a.id) {
+        <a class="appr" routerLink="/app/approvals" [queryParams]="{ id: a.id }">
+          <span class="pill" [ngClass]="actionMeta[a.kind].pill"><i class="bi" [ngClass]="actionMeta[a.kind].icon"></i>{{ actionMeta[a.kind].label }}</span>
+          <div class="strong small mt-8">{{ a.insuredName }}</div>
+          <div class="xs muted mt-4 clamp2">{{ a.effect }}</div>
+          <div class="row xs faint mt-8">
+            <sense-channel [channel]="a.origin" [iconOnly]="true" /> {{ a.createdAt | ago }}
+            <span class="ml-auto text-primary strong">Review <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </a>
+      } @empty {
+        <div class="empty"><i class="bi bi-check2-all"></i>Nothing waiting. You're all caught up.</div>
+      }
+    </div>
+  </section>
+</div>

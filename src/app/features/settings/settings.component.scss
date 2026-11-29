@@ -1,0 +1,83 @@
+.min0 { min-width: 0; }
+.gap-8 { gap: 8px; }
+
+.integ.ms { border-color: var(--primary-100); }
+.logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.logo-outlook { background: #e8f1fb; color: var(--outlook); }
+.logo-teams { background: #eeeffb; color: var(--teams); }
+.logo-rater { background: var(--success-50); color: var(--success); }
+.logo-cat_model { background: var(--warning-50); color: var(--warning); }
+.logo-data_enrichment { background: var(--info-50); color: var(--info); }
+
+.scope {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.note {
+  display: flex;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: 9px;
+  padding: 8px 10px;
+  .bi { color: var(--primary); margin-top: 1px; }
+}
+
+.lob-select { width: 240px; }
+.select {
+  appearance: auto;
+}
+tr.grp td {
+  background: var(--surface-2);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+tr.off td:first-child { color: var(--text-3); text-decoration: line-through; }
+
+.add-rule {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  .select { width: 200px; }
+  .input { min-width: 240px; }
+}
+
+.tenant-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1f2a5a, #3a4b9c);
+  color: #fff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.env-card { grid-column: 1 / -1; }
+.callout {
+  display: flex;
+  gap: 10px;
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  border-radius: 10px;
+  padding: 12px 14px;
+  > .bi { color: var(--primary); font-size: 16px; }
+  ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+}

@@ -1,0 +1,434 @@
+@if (s(); as s) {
+  <div class="page">
+    <!-- ===== Header ===== -->
+    <a class="back small" routerLink="/app/submissions"><i class="bi bi-arrow-left"></i> Submissions</a>
+    <div class="head">
+      <div class="grow">
+        <div class="row gap-8 wrap">
+          <h1>{{ s.insuredName }}</h1>
+          <sense-status [status]="s.status" />
+          @if (s.isRenewal) { <span class="pill pill-neutral"><i class="bi bi-arrow-repeat"></i>Renewal · {{ s.priorPolicyNumber }}</span> }
+          @for (t of s.tags; track t) { <span class="pill pill-primary">{{ t }}</span> }
+        </div>
+        <div class="meta muted small mt-4">
+          <span class="mono">{{ s.reference }}</span>
+          <span><i class="bi bi-layers"></i>{{ s.lob }}</span>
+          <span><i class="bi bi-geo-alt"></i>{{ s.state }}</span>
+          <span><i class="bi bi-building"></i>{{ s.industry }} ({{ s.naics }})</span>
+          <span><i class="bi bi-person-badge"></i>{{ s.broker.name }}, {{ s.broker.agency }} <span class="pill pill-neutral xs">{{ s.broker.tier }}</span></span>
+          <span><i class="bi bi-calendar-event"></i>Eff. {{ s.effectiveDate | ago }}</span>
+          <span><i class="bi bi-person"></i>{{ s.underwriter.name }}</span>
+        </div>
+      </div>
+      <div class="head-actions">
+        <sense-sla [dueAt]="s.slaDueAt" [closed]="['quoted', 'bound', 'declined'].includes(s.status)" />
+        <div class="menu-wrap">
+          <button class="btn" (click)="statusMenu.set(!statusMenu())"><i class="bi bi-arrow-left-right"></i>Status <i class="bi bi-chevron-down xs"></i></button>
+          @if (statusMenu()) {
+            <div class="menu fade-up">
+              @for (st of statusOptions; track st) {
+                <button class="menu-item" [class.active]="s.status === st" (click)="setStatus(st)">
+                  <i class="bi" [ngClass]="statusMeta[st].icon"></i>{{ statusMeta[st].label }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <button class="btn btn-soft" (click)="ask()"><i class="bi bi-stars"></i>Ask Sense</button>
+      </div>
+    </div>
+
+    <!-- ===== Agent actions bar ===== -->
+    <div class="agent-bar">
+      <span class="sense-mark" style="width: 28px; height: 28px"><i class="bi bi-stars"></i></span>
+      <div class="grow">
+        <div class="small strong">Sense recommends</div>
+        <div class="small muted">{{ s.triage.recommendation }}</div>
+      </div>
+      <div class="row wrap">
+        @for (k of agentKinds; track k) {
+          <button class="btn btn-sm" (click)="prepare(k)" [disabled]="!!drafting()">
+            @if (drafting() === k) { <i class="bi bi-arrow-repeat spin"></i> } @else { <i class="bi" [ngClass]="actionMeta[k].icon"></i> }
+            {{ actionMeta[k].label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- ===== Score strip ===== -->
+    <div class="strip">
+      <div class="tile">
+        <sense-score-ring [value]="s.triage.score" [size]="62" [color]="bandMeta[s.triage.band].color" label="triage" />
+        <div>
+          <div class="eyebrow">Triage score</div>
+          <span class="pill mt-4" [ngClass]="bandMeta[s.triage.band].pill"><i class="bi" [ngClass]="bandMeta[s.triage.band].icon"></i>{{ bandMeta[s.triage.band].label }}</span>
+        </div>
+      </div>
+      <div class="tile">
+        <sense-score-ring [value]="s.appetite.score" [size]="62" [color]="s.appetite.fit === 'in' ? '#12a46b' : s.appetite.fit === 'borderline' ? '#d97706' : '#e5484d'" label="appetite" />
+        <div>
+          <div class="eyebrow">Appetite fit</div>
+          <div class="mt-4"><sense-appetite [fit]="s.appetite.fit" /></div>
+        </div>
+      </div>
+      <div class="tile stat">
+        <div class="eyebrow">{{ s.lob === 'Commercial Property' ? 'TIV' : 'Exposure' }}</div>
+        <div class="big num">{{ s.tiv | money: 'compact' }}</div>
+        <div class="xs muted">{{ s.locationsCount }} location{{ s.locationsCount === 1 ? '' : 's' }}</div>
+      </div>
+      <div class="tile stat">
+        <div class="eyebrow">Target / Indicated</div>
+        <div class="big num">{{ s.targetPremium | money: 'compact' }} <span class="muted small">/ {{ s.indicatedPremium ? (s.indicatedPremium | money: 'compact') : '—' }}</span></div>
+        <div class="xs muted">@if (s.expiringPremium) { Expiring {{ s.expiringPremium | money: 'compact' }} } @else { New business }</div>
+      </div>
+      <div class="tile stat">
+        <div class="eyebrow">Extraction</div>
+        <div class="big num">{{ s.extraction.overallConfidence | pct }}</div>
+        <div class="xs muted">{{ s.extraction.fields.length }} fields · {{ s.documents.length }} docs</div>
+      </div>
+      <div class="tile stat" [class.warn]="openMissing().length">
+        <div class="eyebrow">Missing info</div>
+        <div class="big num">{{ openMissing().length }}</div>
+        <div class="xs muted">{{ openMissing().length ? 'items outstanding' : 'Complete' }}</div>
+      </div>
+    </div>
+
+    <!-- ===== Tabs ===== -->
+    <div class="tabs mt-16">
+      <button [class.active]="tab() === 'overview'" (click)="tab.set('overview')"><i class="bi bi-grid"></i>Overview</button>
+      <button [class.active]="tab() === 'extracted'" (click)="tab.set('extracted')"><i class="bi bi-magic"></i>Extracted data <span class="count">{{ s.extraction.fields.length }}</span></button>
+      <button [class.active]="tab() === 'documents'" (click)="tab.set('documents')"><i class="bi bi-files"></i>Documents <span class="count">{{ s.documents.length }}</span></button>
+      @if (s.locations.length) {
+        <button [class.active]="tab() === 'locations'" (click)="tab.set('locations')"><i class="bi bi-geo"></i>Locations <span class="count">{{ s.locations.length }}</span></button>
+      }
+      <button [class.active]="tab() === 'losses'" (click)="tab.set('losses')"><i class="bi bi-graph-down"></i>Loss history</button>
+      <button [class.active]="tab() === 'activity'" (click)="tab.set('activity')"><i class="bi bi-clock-history"></i>Activity</button>
+      <button [class.active]="tab() === 'actions'" (click)="tab.set('actions')"><i class="bi bi-shield-check"></i>Agent actions
+        @if (pendingActions().length) { <span class="badge-count">{{ pendingActions().length }}</span> }
+      </button>
+    </div>
+
+    <div class="tab-body">
+      @switch (tab()) {
+        @case ('overview') {
+          <div class="ov-grid">
+            <div class="col gap-16">
+              <!-- Risk summary -->
+              <div class="card">
+                <div class="card-header">
+                  <h3><i class="bi bi-clipboard2-pulse"></i>Risk summary</h3>
+                  <span class="pill pill-primary"><i class="bi bi-stars"></i>AI generated</span>
+                </div>
+                <div class="card-body">
+                  <div class="headline">{{ s.riskSummary.headline }}</div>
+                  <p class="narr">{{ s.riskSummary.narrative }}</p>
+                  <div class="grid grid-2 mt-16">
+                    <div>
+                      <div class="eyebrow mb-8 text-success">Strengths</div>
+                      <ul class="pts good">
+                        @for (x of s.riskSummary.strengths; track x) { <li>{{ x }}</li> }
+                      </ul>
+                    </div>
+                    <div>
+                      <div class="eyebrow mb-8 text-danger">Concerns</div>
+                      <ul class="pts bad">
+                        @for (x of s.riskSummary.concerns; track x) { <li>{{ x }}</li> }
+                      </ul>
+                    </div>
+                  </div>
+                  @if (s.riskSummary.catExposure.length) {
+                    <div class="eyebrow mt-16 mb-8">Peril exposure</div>
+                    <div class="row wrap">
+                      @for (c of s.riskSummary.catExposure; track c.peril) {
+                        <span class="pill" [ngClass]="catClass(c.level)">{{ c.peril }} · {{ c.level }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Appetite -->
+              <div class="card">
+                <div class="card-header">
+                  <h3><i class="bi bi-bullseye"></i>Appetite fit</h3>
+                  <sense-appetite [fit]="s.appetite.fit" />
+                </div>
+                <div class="card-body">
+                  <p class="small muted mb-12">{{ s.appetite.summary }}</p>
+                  <div class="rules">
+                    @for (r of s.appetite.rules; track r.id) {
+                      <div class="rule" [ngClass]="r.result">
+                        <i class="bi" [ngClass]="r.result === 'pass' ? 'bi-check-circle-fill' : r.result === 'warn' ? 'bi-exclamation-circle-fill' : 'bi-x-circle-fill'"></i>
+                        <div class="grow">
+                          <div class="small strong">{{ r.rule }}</div>
+                          <div class="xs muted">{{ r.detail }}</div>
+                        </div>
+                        @if (r.guidelineRef) { <span class="mono xs faint">{{ r.guidelineRef }}</span> }
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <!-- Coverage -->
+              <div class="card">
+                <div class="card-header"><h3><i class="bi bi-umbrella"></i>Coverage requested</h3><span class="small muted">{{ s.requestedLimit }}</span></div>
+                <table class="table">
+                  <thead><tr><th>Coverage</th><th>Limit</th><th>Deductible</th></tr></thead>
+                  <tbody>
+                    @for (c of s.coverages; track c.name) {
+                      <tr><td class="strong">{{ c.name }}</td><td>{{ c.limit }}</td><td>{{ c.deductible }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="col gap-16">
+              <!-- Triage -->
+              <div class="card">
+                <div class="card-header">
+                  <h3><i class="bi bi-speedometer2"></i>Triage score</h3>
+                  <button class="btn btn-ghost btn-sm" (click)="ask('Why does ' + s.insuredName + ' have this triage score?')">Explain</button>
+                </div>
+                <div class="card-body">
+                  <div class="row gap-12 mb-12">
+                    <sense-score-ring [value]="s.triage.score" [size]="72" [color]="bandMeta[s.triage.band].color" />
+                    <div class="small">{{ s.triage.recommendation }}</div>
+                  </div>
+                  @for (f of s.triage.factors; track f.label) {
+                    <div class="factor" [title]="f.detail">
+                      <div class="row-between small">
+                        <span>{{ f.label }}</span>
+                        <span class="strong num" [class.text-success]="f.impact > 0" [class.text-danger]="f.impact < 0">{{ f.impact > 0 ? '+' : '' }}{{ f.impact }}</span>
+                      </div>
+                      <div class="fbar">
+                        <span class="mid"></span>
+                        <span class="fill" [class.pos]="f.impact > 0" [class.neg]="f.impact < 0"
+                          [style.width.%]="(Math.abs(f.impact) / factorMax()) * 50"></span>
+                      </div>
+                      <div class="xs faint">{{ f.detail }}</div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Missing info -->
+              <div class="card">
+                <div class="card-header">
+                  <h3><i class="bi bi-puzzle"></i>Missing information</h3>
+                  @if (openMissing().length) {
+                    <button class="btn btn-soft btn-sm" (click)="prepare('info_request')" [disabled]="!!drafting()"><i class="bi bi-envelope"></i>Request from broker</button>
+                  }
+                </div>
+                <div class="card-body col gap-12">
+                  @for (m of s.missingInfo; track m.id) {
+                    <div class="miss" [class.done]="m.resolved">
+                      <i class="bi" [ngClass]="m.resolved ? 'bi-check-circle-fill text-success' : m.importance === 'required' ? 'bi-exclamation-triangle-fill text-warning' : 'bi-info-circle text-info'"></i>
+                      <div class="grow">
+                        <div class="small strong">{{ m.field }}</div>
+                        <div class="xs muted">{{ m.reason }}</div>
+                        <div class="row gap-4 mt-4">
+                          <span class="pill" [ngClass]="m.importance === 'required' ? 'pill-warning' : 'pill-neutral'">{{ m.importance }}</span>
+                          @if (m.requestedAt) { <span class="xs faint">Requested {{ m.requestedAt | ago }}</span> }
+                        </div>
+                      </div>
+                      @if (!m.resolved) { <button class="btn btn-ghost btn-sm" (click)="resolve(m.id)" title="Mark as received"><i class="bi bi-check2"></i></button> }
+                    </div>
+                  } @empty {
+                    <div class="small text-success"><i class="bi bi-check2-all"></i> Submission is complete. Nothing missing.</div>
+                  }
+                </div>
+              </div>
+
+              <!-- Insured snapshot -->
+              <div class="card">
+                <div class="card-header"><h3><i class="bi bi-building"></i>Insured & broker</h3></div>
+                <div class="card-body">
+                  <dl class="kv">
+                    <dt>Revenue</dt><dd>{{ s.annualRevenue | money: 'compact' }}</dd>
+                    <dt>Employees</dt><dd>{{ s.employees.toLocaleString() }}</dd>
+                    <dt>Years in business</dt><dd>{{ s.yearsInBusiness }}</dd>
+                    <dt>Broker</dt><dd>{{ s.broker.name }}</dd>
+                    <dt>Agency</dt><dd>{{ s.broker.agency }} ({{ s.broker.tier }})</dd>
+                    <dt>Broker hit ratio</dt><dd>{{ s.broker.hitRatio | pct }}</dd>
+                    <dt>Email</dt><dd class="truncate"><a [href]="'mailto:' + s.broker.email">{{ s.broker.email }}</a></dd>
+                  </dl>
+                  @if (s.sourceEmailId) {
+                    <a class="btn btn-sm w-full mt-12" routerLink="/app/inbox" [queryParams]="{ id: s.sourceEmailId }"><i class="bi bi-microsoft"></i>View source email in Outlook inbox</a>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+        @case ('extracted') {
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="bi bi-magic"></i>Extracted fields</h3>
+              <span class="small muted">Click <i class="bi bi-pencil"></i> to correct a value. Corrections train the extractor.</span>
+            </div>
+            <table class="table">
+              <thead><tr><th style="width: 22%">Field</th><th>Value</th><th style="width: 16%">Confidence</th><th style="width: 24%">Source</th><th></th></tr></thead>
+              @for (g of fieldGroups(); track g.group) {
+                <tbody>
+                  <tr class="grp"><td colspan="5">{{ g.group }}</td></tr>
+                  @for (f of g.fields; track f.key) {
+                    <tr>
+                      <td class="muted">{{ f.label }}</td>
+                      <td>
+                        @if (editingKey() === f.key) {
+                          <div class="row">
+                            <input class="input" [(ngModel)]="editValue" (keydown.enter)="saveEdit(f.key)" />
+                            <button class="btn btn-primary btn-sm" (click)="saveEdit(f.key)">Save</button>
+                            <button class="btn btn-ghost btn-sm" (click)="editingKey.set(null)">Cancel</button>
+                          </div>
+                        } @else {
+                          <span class="strong">{{ f.value }}</span>
+                          @if (f.edited) { <span class="pill pill-primary xs ml-4">Edited</span> }
+                        }
+                      </td>
+                      <td>
+                        <div class="conf" [ngClass]="confClass(f.confidence)">
+                          <span class="cbar"><span [style.width.%]="f.confidence * 100"></span></span>
+                          <span class="xs num">{{ f.confidence | pct }}</span>
+                        </div>
+                      </td>
+                      <td class="xs muted"><i class="bi bi-file-earmark"></i> {{ f.source }}@if (f.page) { · p.{{ f.page }} }</td>
+                      <td class="right">
+                        @if (editingKey() !== f.key) { <button class="btn btn-ghost btn-icon btn-sm" (click)="startEdit(f)" title="Correct"><i class="bi bi-pencil"></i></button> }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              }
+            </table>
+          </div>
+        }
+        @case ('documents') {
+          <div class="docs">
+            @for (d of s.documents; track d.id) {
+              <div class="card doc">
+                <div class="row gap-12">
+                  <span class="doc-icon"><i class="bi" [ngClass]="docIcon(d.type)"></i></span>
+                  <div class="grow">
+                    <div class="small strong truncate" [title]="d.name">{{ d.name }}</div>
+                    <span class="pill pill-primary xs mt-4">{{ d.type }}</span>
+                  </div>
+                </div>
+                <dl class="kv mt-12 small">
+                  <dt>Pages</dt><dd>{{ d.pages }}</dd>
+                  <dt>Size</dt><dd>{{ d.sizeKb }} KB</dd>
+                  <dt>Fields extracted</dt><dd>{{ d.extractedFields }}</dd>
+                  <dt>Confidence</dt><dd>{{ d.confidence | pct }}</dd>
+                  <dt>Received</dt><dd>{{ d.receivedAt | ago }}</dd>
+                </dl>
+              </div>
+            }
+          </div>
+        }
+        @case ('locations') {
+          <div class="card">
+            <div class="card-header"><h3><i class="bi bi-geo"></i>Schedule of values</h3><span class="small muted">{{ s.locationsCount }} locations · {{ s.tiv | money: 'compact' }}</span></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>#</th><th>Address</th><th>Occupancy</th><th>Construction</th><th>Year</th><th>Sprinklered</th><th>Flood zone</th><th class="right">Dist. to coast</th><th class="right">TIV</th></tr></thead>
+                <tbody>
+                  @for (l of s.locations; track l.id; let i = $index) {
+                    <tr>
+                      <td class="muted">{{ i + 1 }}</td>
+                      <td><div class="strong small">{{ l.address }}</div><div class="xs muted">{{ l.city }}, {{ l.state }}</div></td>
+                      <td class="small">{{ l.occupancy }}</td>
+                      <td class="small">{{ l.construction }}</td>
+                      <td class="num">{{ l.yearBuilt }}</td>
+                      <td>@if (l.sprinklered) { <i class="bi bi-check-circle-fill text-success"></i> } @else { <i class="bi bi-x-circle text-danger"></i> }</td>
+                      <td><span class="pill" [ngClass]="l.floodZone === 'AE' ? 'pill-danger' : l.floodZone === 'X500' ? 'pill-warning' : 'pill-neutral'">{{ l.floodZone }}</span></td>
+                      <td class="right num" [class.text-danger]="l.distanceToCoastMi < 5">{{ l.distanceToCoastMi }} mi</td>
+                      <td class="right num strong">{{ l.tiv | money: 'compact' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+        @case ('losses') {
+          <div class="grid grid-4 mb-16">
+            <div class="card tile-s"><div class="eyebrow">Claims (5 yrs)</div><div class="big num">{{ lossTotals().claims }}</div></div>
+            <div class="card tile-s"><div class="eyebrow">Total incurred</div><div class="big num">{{ lossTotals().incurred | money: 'compact' }}</div></div>
+            <div class="card tile-s"><div class="eyebrow">Largest loss</div><div class="big num">{{ lossTotals().largest | money: 'compact' }}</div></div>
+            <div class="card tile-s"><div class="eyebrow">Est. loss ratio</div><div class="big num" [class.text-danger]="lossRatio() > 0.45" [class.text-success]="lossRatio() <= 0.45">{{ lossRatio() | pct }}</div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3><i class="bi bi-graph-down"></i>Loss runs</h3><span class="xs muted">Extracted from loss run documents</span></div>
+            <table class="table">
+              <thead><tr><th>Policy year</th><th class="right">Claims</th><th class="right">Incurred</th><th class="right">Paid</th><th class="right">Largest</th><th>Description</th></tr></thead>
+              <tbody>
+                @for (l of s.lossHistory; track l.year) {
+                  <tr>
+                    <td class="strong">{{ l.year }}</td>
+                    <td class="right num">{{ l.claims }}</td>
+                    <td class="right num">{{ l.incurred | money }}</td>
+                    <td class="right num">{{ l.paid | money }}</td>
+                    <td class="right num">{{ l.largestLoss | money }}</td>
+                    <td class="small muted">{{ l.description }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @case ('activity') {
+          <div class="card">
+            <div class="card-header"><h3><i class="bi bi-clock-history"></i>Activity</h3></div>
+            <div class="card-body">
+              <div class="row mb-16">
+                <input class="input" placeholder="Add a note for the file…" [(ngModel)]="note" (keydown.enter)="addNote()" />
+                <button class="btn btn-primary" (click)="addNote()" [disabled]="!note.trim()">Add note</button>
+              </div>
+              <ol class="timeline">
+                @for (e of sortedTimeline(); track e.id) {
+                  <li>
+                    <span class="tl-icon" [ngClass]="'k-' + e.kind"><i class="bi" [ngClass]="timelineIcon(e.kind)"></i></span>
+                    <div class="grow">
+                      <div class="small"><b>{{ e.actor }}</b> · {{ e.text }}</div>
+                      <div class="row gap-4 xs faint mt-4"><span>{{ e.at | ago }}</span><sense-channel [channel]="e.channel" /></div>
+                    </div>
+                  </li>
+                }
+              </ol>
+            </div>
+          </div>
+        }
+        @case ('actions') {
+          <div class="col gap-16">
+            @for (a of actions(); track a.id) {
+              <sense-action-review [action]="a" />
+            } @empty {
+              <div class="card empty">
+                <i class="bi bi-stars"></i>
+                No agent drafts yet. Use <b>Sense recommends</b> above to prepare a quote, referral note, decline letter or broker email.
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+  </div>
+
+  @if (modalAction(); as a) {
+    <sense-modal [title]="'Review: ' + a.title" subtitle="Prepared by the Sense agent. Nothing is sent until you approve." [width]="720" (closed)="modalAction.set(null)">
+      <sense-action-review [action]="a" />
+    </sense-modal>
+  }
+} @else {
+  <div class="page">
+    <div class="skeleton" style="height: 28px; width: 320px"></div>
+    <div class="skeleton mt-12" style="height: 16px; width: 520px"></div>
+    <div class="skeleton mt-24" style="height: 90px"></div>
+    <div class="grid grid-2 mt-16">
+      <div class="skeleton" style="height: 320px"></div>
+      <div class="skeleton" style="height: 320px"></div>
+    </div>
+  </div>
+}

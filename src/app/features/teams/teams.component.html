@@ -1,0 +1,172 @@
+<div class="page teams-page">
+  <div class="page-header">
+    <div>
+      <h1>Sense in Microsoft Teams</h1>
+      <p class="subtitle">Where underwriters already are: nudges, Q&amp;A and one-click approvals.</p>
+    </div>
+  </div>
+
+  <div class="banner">
+    <i class="bi bi-microsoft-teams"></i>
+    <div class="grow">
+      <b>Preview of the Sense app inside Microsoft Teams (Graph + Bot Framework).</b>
+      Nudges and approvals are delivered as Adaptive Cards; button clicks post back to Sense, so nothing is sent until you approve.
+    </div>
+    <span class="pill pill-teams"><i class="bi bi-plug"></i>Connected</span>
+  </div>
+
+  <div class="tw">
+    <!-- App rail -->
+    <nav class="rail">
+      @for (r of rail; track r.label) {
+        <div class="rail-item" [class.active]="r.active" [class.app]="r.app" [title]="r.label">
+          <i class="bi" [ngClass]="r.icon"></i>
+          <span>{{ r.label }}</span>
+        </div>
+      }
+    </nav>
+
+    <!-- Chat list -->
+    <section class="list">
+      <div class="list-head">
+        <span class="strong">Chat</span>
+        <i class="bi bi-pencil-square faint"></i>
+      </div>
+      @if (loading()) {
+        <div class="col gap-12" style="padding: 12px">
+          <div class="skeleton" style="height: 44px"></div>
+          <div class="skeleton" style="height: 44px"></div>
+        </div>
+      }
+      @for (c of chats(); track c.id) {
+        <button class="chat-row" [class.sel]="c.id === selectedId()" (click)="select(c.id)">
+          <span class="cav" [ngClass]="c.kind">
+            @switch (c.kind) {
+              @case ('bot') { <i class="bi bi-stars"></i> }
+              @case ('channel') { <i class="bi bi-hash"></i> }
+              @default { <span>{{ initials(c.name) }}</span> }
+            }
+          </span>
+          <span class="grow min0">
+            <span class="row-between">
+              <span class="strong small truncate">{{ c.name }}</span>
+              <span class="xs faint">{{ c.updatedAt | ago }}</span>
+            </span>
+            <span class="xs muted truncate d-block">{{ c.preview }}</span>
+          </span>
+          @if (c.unread > 0) { <span class="badge-count">{{ c.unread }}</span> }
+        </button>
+      }
+    </section>
+
+    <!-- Conversation -->
+    <section class="conv">
+      @if (selected(); as chat) {
+        <header class="conv-head">
+          <span class="cav" [ngClass]="chat.kind">
+            @switch (chat.kind) {
+              @case ('bot') { <i class="bi bi-stars"></i> }
+              @case ('channel') { <i class="bi bi-hash"></i> }
+              @default { <span>{{ initials(chat.name) }}</span> }
+            }
+          </span>
+          <div class="grow">
+            <div class="strong">{{ chat.name }}</div>
+            <div class="xs muted">
+              @switch (chat.kind) {
+                @case ('bot') { Sense app · proactive nudges &amp; approvals }
+                @case ('channel') { Channel · Sense posts routed submissions here }
+                @default { 1:1 chat }
+              }
+            </div>
+          </div>
+          @if (chat.kind === 'bot') { <span class="pill pill-primary"><i class="bi bi-robot"></i>App</span> }
+        </header>
+
+        <div class="messages">
+          @for (m of chat.messages; track m.id) {
+            <div class="msg" [class.mine]="!m.from.isBot && m.from.initials === 'AM'">
+              <span class="mav" [class.bot]="m.from.isBot">
+                @if (m.from.isBot) { <i class="bi bi-stars"></i> } @else { <span>{{ m.from.initials }}</span> }
+              </span>
+              <div class="mbody">
+                <div class="meta">
+                  <span class="strong small">{{ m.from.name }}</span>
+                  @if (m.from.isBot) { <span class="app-tag">APP</span> }
+                  <span class="xs faint">{{ m.at | ago }}</span>
+                </div>
+                @if (m.text) { <div class="bubble">{{ m.text }}</div> }
+                @if (m.card; as card) {
+                  <div class="ac" [ngClass]="'accent-' + (card.accent ?? 'primary')">
+                    <div class="ac-title">{{ card.title }}</div>
+                    @if (card.subtitle) { <div class="xs muted">{{ card.subtitle }}</div> }
+                    @if (card.facts?.length) {
+                      <div class="facts">
+                        @for (f of card.facts; track f.label) {
+                          <div><div class="xs faint">{{ f.label }}</div><div class="strong small">{{ f.value }}</div></div>
+                        }
+                      </div>
+                    }
+                    @if (card.body) { <p class="small ac-body">{{ card.body }}</p> }
+                    @if (card.actions?.length) {
+                      <div class="ac-actions">
+                        @for (b of card.actions; track b.label) {
+                          @if (b.actionId && actionStatus(b.actionId) && actionStatus(b.actionId) !== 'pending') {
+                            <span class="pill" [ngClass]="actionStatus(b.actionId) === 'sent' ? 'pill-success' : 'pill-neutral'">
+                              <i class="bi" [ngClass]="actionStatus(b.actionId) === 'sent' ? 'bi-check-circle-fill' : 'bi-x-circle'"></i>
+                              {{ actionStatus(b.actionId) === 'sent' ? 'Approved & sent' : 'Rejected' }}
+                            </span>
+                          } @else {
+                            <button class="ac-btn" [ngClass]="b.style ?? 'default'" (click)="onCardAction(b, chat)"
+                              [disabled]="(b.actionId && approvals.busyId() === b.actionId) || (preparing() && b.label.includes('Prepare'))">
+                              @if ((b.actionId && approvals.busyId() === b.actionId) || (preparing() && b.label.includes('Prepare'))) {
+                                <i class="bi bi-arrow-repeat spin"></i>
+                              }
+                              {{ b.label }}
+                            </button>
+                          }
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          @for (id of createdFor(chat.id); track id) {
+            @if (approvals.byId(id); as a) {
+              <div class="msg">
+                <span class="mav bot"><i class="bi bi-stars"></i></span>
+                <div class="mbody wide">
+                  <div class="meta">
+                    <span class="strong small">Sense</span><span class="app-tag">APP</span>
+                    <span class="xs faint">{{ a.createdAt | ago }}</span>
+                  </div>
+                  <sense-action-review [action]="a" [compact]="true" />
+                </div>
+              </div>
+            }
+          }
+
+          @if (chat.kind === 'bot') {
+            <div class="divider-label"><span>Ask Sense in Teams</span></div>
+          }
+        </div>
+
+        @if (chat.kind === 'bot') {
+          <div class="bot-chat">
+            <sense-chat [compact]="true" channel="teams" placeholder="Message Sense in Teams…" />
+          </div>
+        } @else {
+          <div class="composer">
+            <textarea rows="1" [(ngModel)]="text" (keydown)="onKey($event, chat)" [placeholder]="'Type a message to ' + chat.name"></textarea>
+            <button class="btn btn-primary btn-sm" (click)="send(chat)" [disabled]="!text.trim()"><i class="bi bi-send"></i></button>
+          </div>
+        }
+      } @else {
+        <div class="empty"><i class="bi bi-chat-dots"></i>Select a chat</div>
+      }
+    </section>
+  </div>
+</div>

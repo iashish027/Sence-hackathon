@@ -1,0 +1,139 @@
+<div class="shell" [class.collapsed]="collapsed()">
+  <!-- ================= Sidebar ================= -->
+  <aside class="sidebar">
+    <a class="brand" routerLink="/app/dashboard">
+      <span class="sense-mark logo"><i class="bi bi-stars"></i></span>
+      <span class="brand-text">
+        <span class="name">Sense</span>
+        <span class="tenant">{{ tenant.name }}</span>
+      </span>
+    </a>
+
+    <nav class="nav">
+      @for (item of nav; track item.path) {
+        <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" [title]="item.label">
+          <i class="bi" [ngClass]="item.icon"></i>
+          <span class="lbl">{{ item.label }}</span>
+          @if (item.badge && item.badge() > 0) {
+            <span class="badge-count">{{ item.badge() }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="connections">
+        <div class="eyebrow lbl">Connected</div>
+        <div class="conn" title="Outlook mailbox connected via Microsoft Graph">
+          <i class="bi bi-microsoft" style="color: var(--outlook)"></i><span class="lbl">Outlook</span><span class="live-dot"></span>
+        </div>
+        <div class="conn" title="Teams bot connected via Microsoft Graph">
+          <i class="bi bi-microsoft-teams" style="color: var(--teams)"></i><span class="lbl">Teams</span><span class="live-dot"></span>
+        </div>
+      </div>
+      <a class="nav-item" routerLink="/app/settings" routerLinkActive="active" title="Settings">
+        <i class="bi bi-gear"></i><span class="lbl">Settings</span>
+      </a>
+      <button class="nav-item collapse-btn" (click)="collapsed.set(!collapsed())" [title]="collapsed() ? 'Expand' : 'Collapse'">
+        <i class="bi" [ngClass]="collapsed() ? 'bi-chevron-double-right' : 'bi-chevron-double-left'"></i>
+        <span class="lbl">Collapse</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= Main ================= -->
+  <div class="main">
+    <header class="topbar">
+      <form class="search input-icon" (ngSubmit)="doSearch()">
+        <i class="bi bi-search"></i>
+        <input class="input" name="q" [(ngModel)]="search" placeholder="Search insureds, brokers, references…" />
+      </form>
+
+      @if (mockMode) {
+        <span class="pill pill-warning demo" title="environment.useMockApi = true"><i class="bi bi-database"></i>Demo data</span>
+      }
+
+      <div class="top-actions">
+        <button class="btn btn-soft ask" (click)="panel.show()">
+          <i class="bi bi-stars"></i> Ask Sense <kbd>Ctrl K</kbd>
+        </button>
+
+        <!-- Bell -->
+        <div class="menu-wrap" (click)="$event.stopPropagation()">
+          <button class="btn btn-ghost btn-icon bell" (click)="bellOpen.set(!bellOpen()); userOpen.set(false)" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            @if (nudges.unreadCount() > 0) { <span class="badge-count dotc">{{ nudges.unreadCount() }}</span> }
+          </button>
+          @if (bellOpen()) {
+            <div class="menu bell-menu fade-up">
+              <div class="row-between menu-head">
+                <span class="strong">Nudges</span>
+                <button class="btn btn-ghost btn-sm" (click)="nudges.markAllRead()">Mark all read</button>
+              </div>
+              @for (n of latestNudges(); track n.id) {
+                <button class="nudge-row" [class.unread]="!n.read" (click)="openNudge(n.id, n.submissionId)">
+                  <i class="bi sev" [ngClass]="[icons[n.type], 'sev-' + n.severity]"></i>
+                  <span class="grow">
+                    <span class="small strong d-block">{{ n.title }}</span>
+                    <span class="xs muted d-block clamp2">{{ n.body }}</span>
+                    <span class="xs faint">{{ n.at | ago }}</span>
+                  </span>
+                </button>
+              } @empty {
+                <div class="empty small">You're all caught up</div>
+              }
+              <a class="menu-foot" routerLink="/app/nudges" (click)="bellOpen.set(false)">View all nudges <i class="bi bi-arrow-right"></i></a>
+            </div>
+          }
+        </div>
+
+        <!-- User -->
+        <div class="menu-wrap" (click)="$event.stopPropagation()">
+          <button class="user-btn" (click)="userOpen.set(!userOpen()); bellOpen.set(false)">
+            <span class="avatar">{{ session.user()?.initials ?? '…' }}</span>
+          </button>
+          @if (userOpen()) {
+            <div class="menu user-menu fade-up">
+              <div class="row gap-12 menu-head">
+                <span class="avatar avatar-lg">{{ session.user()?.initials }}</span>
+                <div>
+                  <div class="strong">{{ session.user()?.name }}</div>
+                  <div class="xs muted">{{ session.user()?.title }}</div>
+                  <div class="xs faint">{{ session.user()?.email }}</div>
+                </div>
+              </div>
+              <a class="menu-item" routerLink="/app/settings" (click)="userOpen.set(false)"><i class="bi bi-gear"></i>Settings & integrations</a>
+              <a class="menu-item" routerLink="/" (click)="userOpen.set(false)"><i class="bi bi-house"></i>Product home</a>
+              <a class="menu-item" routerLink="/" (click)="userOpen.set(false)"><i class="bi bi-box-arrow-right"></i>Sign out</a>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<!-- ================= Global Ask Sense panel ================= -->
+@if (panel.open()) {
+  <sense-drawer [width]="480" [backdrop]="false" (closed)="panel.close()">
+    <div class="panel-head">
+      <span class="sense-mark" style="width: 28px; height: 28px"><i class="bi bi-stars"></i></span>
+      <div class="grow">
+        <div class="strong">Ask Sense</div>
+        <div class="xs muted">Your underwriting copilot</div>
+      </div>
+      <button class="btn btn-ghost btn-icon btn-sm" title="New chat" (click)="newPanelChat()"><i class="bi bi-plus-lg"></i></button>
+      <a class="btn btn-ghost btn-icon btn-sm" title="Open full screen" routerLink="/app/sense" (click)="panel.close()"><i class="bi bi-arrows-angle-expand"></i></a>
+      <button class="btn btn-ghost btn-icon btn-sm" title="Close" (click)="panel.close()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    @for (k of [panel.session()]; track k) {
+      <sense-chat class="panel-chat" [compact]="true" [submissionId]="panel.submissionId()" [submissionLabel]="panel.submissionLabel()" [prefill]="panel.prefill()" />
+    }
+  </sense-drawer>
+}
+
+<sense-toast-host />

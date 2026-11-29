@@ -1,0 +1,191 @@
+<div class="inbox">
+  <!-- ===== Header ===== -->
+  <div class="ib-head">
+    <div class="row gap-12">
+      <span class="ol-mark"><i class="bi bi-microsoft"></i></span>
+      <div>
+        <h2>Submissions inbox</h2>
+        <div class="xs muted">
+          <i class="bi bi-broadcast text-success"></i> Live via Microsoft Graph · {{ mailbox }}
+        </div>
+      </div>
+    </div>
+    <div class="row wrap">
+      @for (f of filters; track f.id) {
+        <button class="chip" [class.active]="filter() === f.id" (click)="filter.set(f.id)">
+          <i class="bi" [ngClass]="f.icon"></i>{{ f.label }}<span class="count">{{ counts()[f.id] }}</span>
+        </button>
+      }
+      <button class="btn btn-primary btn-sm" [disabled]="counts().queued === 0" (click)="runAll()">
+        <i class="bi bi-lightning-charge"></i>Process all new ({{ counts().queued }})
+      </button>
+    </div>
+  </div>
+
+  <div class="panes">
+    <!-- ===== Message list ===== -->
+    <div class="list">
+      @if (loading()) {
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="msg-row"><div class="skeleton" style="height: 52px; width: 100%"></div></div>
+        }
+      }
+      @for (m of filtered(); track m.id) {
+        <button class="msg-row" [class.active]="m.id === selectedId()" [class.unread]="!m.isRead" (click)="select(m.id)">
+          <span class="avatar">{{ initials(m.from.name) }}</span>
+          <span class="grow body">
+            <span class="row-between">
+              <span class="from truncate">{{ m.from.name }}</span>
+              <span class="xs faint nowrap">{{ m.receivedAt | ago }}</span>
+            </span>
+            <span class="subj truncate d-block">
+              @if (m.importance === 'high') { <i class="bi bi-exclamation text-danger"></i> }
+              {{ m.subject }}
+            </span>
+            <span class="xs muted truncate d-block">{{ m.preview }}</span>
+            <span class="row gap-4 mt-4">
+              @switch (m.pipeline.state) {
+                @case ('queued') { <span class="pill pill-info"><span class="dot"></span>New submission</span> }
+                @case ('processing') { <span class="pill pill-primary"><i class="bi bi-arrow-repeat spin"></i>Processing</span> }
+                @case ('completed') {
+                  <span class="pill pill-success"><i class="bi bi-stars"></i>{{ m.pipeline.classification === 'Broker Follow-up' ? 'Linked follow-up' : 'Sense processed' }}</span>
+                }
+                @case ('not_submission') { <span class="pill pill-neutral">Not a submission</span> }
+                @case ('failed') { <span class="pill pill-danger">Failed</span> }
+              }
+              @if (m.hasAttachments) { <span class="xs faint"><i class="bi bi-paperclip"></i>{{ m.attachments.length }}</span> }
+            </span>
+          </span>
+        </button>
+      } @empty {
+        @if (!loading()) { <div class="empty"><i class="bi bi-inbox"></i>No messages</div> }
+      }
+    </div>
+
+    <!-- ===== Reading pane ===== -->
+    <div class="reader">
+      @if (selected(); as m) {
+        <div class="mail fade-up">
+          <h2 class="subject">{{ m.subject }}</h2>
+          <div class="row gap-12 mt-12">
+            <span class="avatar avatar-lg">{{ initials(m.from.name) }}</span>
+            <div class="grow">
+              <div class="strong">{{ m.from.name }} <span class="muted small">&lt;{{ m.from.address }}&gt;</span></div>
+              <div class="xs muted">To: {{ m.to.join(', ') }} · {{ m.receivedAt | ago }}</div>
+            </div>
+            <button class="btn btn-sm" title="Reply in Outlook"><i class="bi bi-reply"></i>Reply</button>
+          </div>
+          @if (m.attachments.length) {
+            <div class="atts">
+              @for (a of m.attachments; track a.id) {
+                <div class="att">
+                  <i class="bi" [ngClass]="fileIcon(a.name)"></i>
+                  <div class="grow">
+                    <div class="small strong truncate">{{ a.name }}</div>
+                    <div class="xs faint">{{ a.sizeKb }} KB @if (a.detectedType) { · <span class="text-primary">{{ a.detectedType }}</span> }</div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          <div class="mail-body">{{ m.body }}</div>
+        </div>
+
+        <!-- ===== Sense add-in pane ===== -->
+        <aside class="addin">
+          <div class="addin-head">
+            <span class="sense-mark" style="width: 26px; height: 26px"><i class="bi bi-stars"></i></span>
+            <div class="grow">
+              <div class="strong small">Sense for Outlook</div>
+              <div class="xs muted">Submission intake pipeline</div>
+            </div>
+          </div>
+
+          <div class="addin-body">
+            @if (m.pipeline.state === 'not_submission') {
+              <div class="note"><i class="bi bi-info-circle"></i> Sense classified this email as <b>not a submission</b> ({{ m.pipeline.confidence | pct }} confidence). No action needed.</div>
+              <sense-pipeline class="mt-12" [events]="skippedEvents" />
+            } @else if (m.pipeline.state === 'queued' && !isRunning()) {
+              <div class="cta-box">
+                <i class="bi bi-envelope-paper-heart"></i>
+                <div class="strong mt-8">New submission detected</div>
+                <p class="xs muted mt-4">
+                  In production this runs automatically when the Graph webhook fires. Run it now to extract, enrich, check appetite and triage.
+                </p>
+                <button class="btn btn-primary w-full mt-12" (click)="run(m.id)"><i class="bi bi-lightning-charge"></i>Run Sense pipeline</button>
+              </div>
+              <sense-pipeline class="mt-16" [events]="[]" />
+            } @else if (isRunning() || (events().length && !submission())) {
+              <div class="xs eyebrow mb-8">Processing…</div>
+              <sense-pipeline [events]="events()" />
+            } @else if (submission()) {
+              @if (submission(); as s) {
+              <!-- Extracted result -->
+              <div class="result fade-up">
+                <div class="row gap-12">
+                  <sense-score-ring [value]="s.triage.score" [size]="58" [color]="bandMeta[s.triage.band].color" label="triage" />
+                  <div class="grow">
+                    <div class="strong">{{ s.insuredName }}</div>
+                    <div class="xs muted">{{ s.lob }} · {{ s.state }} · {{ s.reference }}</div>
+                    <div class="row gap-4 mt-4 wrap">
+                      <sense-appetite [fit]="s.appetite.fit" />
+                      <span class="pill" [ngClass]="bandMeta[s.triage.band].pill"><i class="bi" [ngClass]="bandMeta[s.triage.band].icon"></i>{{ bandMeta[s.triage.band].label }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="headline mt-12">{{ s.riskSummary.headline }}</div>
+
+                <dl class="kv mt-12">
+                  <dt>TIV / Exposure</dt><dd>{{ s.tiv | money: 'compact' }}</dd>
+                  <dt>Target premium</dt><dd>{{ s.targetPremium | money }}</dd>
+                  <dt>Effective</dt><dd>{{ s.effectiveDate | ago }}</dd>
+                  <dt>Extraction</dt><dd>{{ s.extraction.fields.length }} fields · {{ s.extraction.overallConfidence | pct }}</dd>
+                  <dt>Assigned</dt><dd>{{ s.underwriter.name }}</dd>
+                </dl>
+
+                @if (s.missingInfo.length) {
+                  <div class="missing mt-12">
+                    <div class="xs strong text-warning"><i class="bi bi-exclamation-triangle-fill"></i> {{ s.missingInfo.length }} missing item(s)</div>
+                    <ul>
+                      @for (mi of s.missingInfo; track mi.id) { <li class="xs">{{ mi.field }} <span class="faint">({{ mi.importance }})</span></li> }
+                    </ul>
+                  </div>
+                }
+
+                <div class="col mt-12">
+                  <button class="btn btn-primary w-full" (click)="openSubmission()"><i class="bi bi-box-arrow-up-right"></i>Open in Sense workbench</button>
+                  <div class="xs eyebrow mt-8">Let the agent prepare</div>
+                  <div class="acts">
+                    <button class="btn btn-sm" (click)="prepare('quote')" [disabled]="!!drafting()"><i class="bi bi-file-earmark-text"></i>Quote</button>
+                    <button class="btn btn-sm" (click)="prepare('info_request')" [disabled]="!!drafting() || !s.missingInfo.length"><i class="bi bi-question-circle"></i>Info request</button>
+                    <button class="btn btn-sm" (click)="prepare('referral_note')" [disabled]="!!drafting()"><i class="bi bi-person-up"></i>Referral</button>
+                    <button class="btn btn-sm" (click)="prepare('decline_letter')" [disabled]="!!drafting()"><i class="bi bi-x-octagon"></i>Decline</button>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" (click)="ask()"><i class="bi bi-chat-dots"></i>Ask Sense about this submission</button>
+                </div>
+
+                @if (drafting()) {
+                  <div class="note mt-12"><i class="bi bi-arrow-repeat spin"></i> Sense agent is drafting…</div>
+                }
+                @if (draft(); as d) {
+                  <div class="mt-12"><sense-action-review [action]="d" [compact]="true" /></div>
+                }
+
+                <details class="mt-12">
+                  <summary class="xs strong muted">Pipeline run</summary>
+                  <sense-pipeline class="mt-8" [events]="events()" [completed]="!events().length" />
+                </details>
+              </div>
+              }
+            } @else {
+              <div class="skeleton" style="height: 220px"></div>
+            }
+          </div>
+        </aside>
+      } @else {
+        <div class="empty grow"><i class="bi bi-envelope-open"></i>Select a message</div>
+      }
+    </div>
+  </div>
+</div>
