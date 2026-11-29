@@ -9,7 +9,11 @@ OUT="dist/ghpages/browser"
 
 cd "$(dirname "$0")/.."
 
-npx ng build --configuration demo --base-href "$BASE_HREF" --output-path dist/ghpages
+# MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting "/Sence-hackathon/"
+# into a Windows filesystem path.
+MSYS_NO_PATHCONV=1 npx ng build --configuration demo --base-href "$BASE_HREF" --output-path dist/ghpages
+
+grep -q "<base href=\"$BASE_HREF\">" "$OUT/index.html" || { echo "base href mismatch in $OUT/index.html" >&2; exit 1; }
 
 # SPA fallback: GitHub Pages serves 404.html for unknown paths, so deep links
 # (e.g. /Sence-hackathon/inbox) still boot the Angular router.
