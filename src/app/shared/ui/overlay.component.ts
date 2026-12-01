@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, HostListener, input, output } from 
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overlay" (click)="closed.emit()"></div>
-    <div class="modal fade-up" role="dialog" aria-modal="true" [style.width.px]="width()">
+    <div class="modal" role="dialog" aria-modal="true" [style.width.px]="width()">
       <header>
         <div class="grow">
           <h2>{{ title() }}</h2>
@@ -19,7 +19,8 @@ import { ChangeDetectionStrategy, Component, HostListener, input, output } from 
     </div>
   `,
   styles: [
-    `.modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);z-index:1001}
+    `.modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);z-index:1001;animation:modalIn .22s ease both}
+     @keyframes modalIn{from{opacity:0;transform:translate(-50%,calc(-50% + 8px))}to{opacity:1;transform:translate(-50%,-50%)}}
      header{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 12px}
      .content{padding:4px 20px 20px;overflow:auto}`,
   ],

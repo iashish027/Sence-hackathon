@@ -18,9 +18,7 @@ def add(st):
         ["Sense API", "Web API (confidential)", "Application ID URI `api://sense-api`. Exposes delegated scope "
                                                "`access_as_user`. Defines app roles (table below). Has a certificate "
                                                "credential (Key Vault) for OBO and app-only Graph calls. Pre-authorizes "
-                                               "the Sense Web client id and the Teams client ids for SSO."],
-        ["Sense Bot", "Azure Bot resource (multi-tenant)", "Own app id + certificate/secret in Key Vault. Messaging "
-                                                          "endpoint `https://api.sense.ai/api/teams/messages`."],
+                                               "the Sense Web client id."],
     ], [1.1, 1.3, 3.6])
     st.h3("Microsoft Graph permissions on Sense API")
     st.table([
@@ -32,10 +30,12 @@ def add(st):
         ["`Mail.Send`, `Mail.ReadWrite`", "Delegated", "Send approved emails from the underwriter's own mailbox via "
                                                        "OBO (preferred: brokers see the real underwriter)."],
         ["`User.Read`, `User.ReadBasic.All`", "Delegated", "Profile, photos, people picker for referrals."],
-        ["`TeamsAppInstallation.ReadWriteForUser.All`", "Application", "Proactively install the Sense app for "
-                                                                       "underwriters so the bot can message them."],
-        ["`Chat.Read` (optional)", "Delegated", "Show recent chats in the web Teams preview."],
+        ["`Chat.ReadWrite`", "Delegated", "Teams view inside Sense: list the user's chats, read messages and send "
+                                         "replies as the user via OBO (`/me/chats`, `/chats/{id}/messages`)."],
+        ["`ChannelMessage.Send` (optional)", "Delegated", "Only if the Teams view later shows channels as well as chats."],
     ], [2.0, 1.0, 3.0])
+    st.note("Sense has **no Teams bot** and needs no Azure Bot resource or Teams app package. Teams access is "
+            "delegated only: Sense can see exactly the chats the signed-in user can see, nothing more.", "info")
     st.note("Application permissions like `Mail.ReadWrite` grant access to **every** mailbox in the customer's "
             "organization by default. Onboarding must include restricting the app to the submissions mailbox with "
             "Exchange Online **RBAC for Applications** (or the older Application Access Policy). Make this a "
@@ -133,16 +133,12 @@ if "access_token" not in result:
         "Remove `X-Tenant-Id` from Graph requests in `auth.interceptor.ts` (Graph CORS preflight can reject "
         "unknown headers) and add it to the SSE calls in `http-apis.ts`, which use `fetch` and bypass the interceptor.",
     ])
-    st.h2("Service-to-service and Teams authentication")
+    st.h2("Service-to-service authentication")
     st.b([
         "**Azure resources:** every container app has a user-assigned managed identity with only the roles it "
         "needs (Storage Blob Data Contributor on its containers, Service Bus Data Sender/Receiver, Key Vault "
         "Secrets User). No connection strings with keys.",
         "**PostgreSQL:** Entra authentication with the managed identity; the app role has no BYPASSRLS.",
-        "**Teams -> sense-bot:** the Agents SDK validates the Bot Service JWT on every activity. The user is "
-        "identified by `activity.from.aadObjectId` + `activity.conversation.tenantId`, mapped to the Sense user.",
-        "**Teams tab / SSO (optional):** `webApplicationInfo` in the manifest with resource `api://app.sense.ai/"
-        "{apiClientId}` enables silent SSO so the web app can be embedded in Teams.",
         "**Graph webhooks -> sense-webhooks:** no bearer token; validate `clientState` (secret per subscription) "
         "and optionally use rich notifications with signed validation tokens.",
     ])
@@ -160,8 +156,8 @@ if "access_token" not in result:
         ["`/api/v1/pipeline/runs/{id}/events`", "sense-api", "SSE, buffering off, 10 min timeout"],
         ["`/api/v1/actions*`, `/api/v1/nudges*`, `/api/v1/dashboard*`", "sense-api", "`/nudges/stream` is SSE"],
         ["`/api/v1/me`, `/api/v1/integrations*`, `/api/v1/appetite*`, `/api/v1/teams/chats*`", "sense-api", "JSON"],
-        ["`/api/v1/agent/*`", "sense-agent", "`POST .../messages` is SSE"],
-        ["`/api/teams/messages`", "sense-bot", "No JWT policy here: the bot SDK validates Bot Service tokens"],
+        ["`/api/v1/agent/*`", "sense-agent", "`POST .../messages` is SSE; `POST /agent/attachments` is multipart "
+                                              "(25 MB, see below)"],
         ["`/api/graph/notifications`, `/api/graph/lifecycle`", "sense-webhooks", "Anonymous; clientState validated in code"],
         ["`/api/admin/*`", "sense-api", "Internal only; IP allow-list + Sense staff role"],
     ], [2.9, 1.1, 2.0])
@@ -205,6 +201,19 @@ if "access_token" not in result:
   <on-error><base /></on-error>
 </policies>
 """, "APIM API-level policy (simplified)")
+    st.p("The 1 MB body limit above is right for JSON but blocks chat uploads, and `validate-content` cannot "
+         "express a limit as large as 25 MB. Give the single `POST /agent/attachments` operation its own inbound "
+         "policy that keeps authentication and rate limits but skips body validation, and enforce the limit in "
+         "sense-agent, which streams the upload to Blob Storage and aborts with 413 once 25 MB is exceeded:")
+    st.code("""
+<!-- operation policy for: POST /agent/attachments (multipart/form-data, field "file") -->
+<inbound>
+  <!-- no <base />: repeat the API-level validate-jwt and rate-limit policies here, without validate-content -->
+  <validate-jwt header-name="Authorization" failed-validation-httpcode="401" ... />
+  <rate-limit-by-key calls="30" renewal-period="60"
+      counter-key="@(context.Request.Headers.GetValueOrDefault(&quot;Authorization&quot;,&quot;&quot;).AsJwt()?.Subject)" />
+</inbound>
+""", "Operation-level policy for chat attachment uploads")
     st.h2("Server-Sent Events through APIM")
     st.p("Streaming endpoints need special handling or the gateway will buffer the whole response and the UI will "
          "only see the answer at the end:")

@@ -5,6 +5,8 @@ import {
   AgentContext,
   AgentStreamEvent,
   AgentToolStep,
+  ChatAttachment,
+  ChatCitation,
   ChatMessage,
   Conversation,
   Submission,
@@ -20,7 +22,7 @@ interface Plan {
   content: string;
   actionKind?: ActionKind;
   submission?: Submission;
-  citations?: { label: string; submissionId?: string; doc?: string }[];
+  citations?: ChatCitation[];
 }
 
 const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
@@ -35,6 +37,15 @@ const hoursLeft = (iso: string) => Math.round((+new Date(iso) - Date.now()) / 36
 @Injectable()
 export class MockAgentApi extends AgentApi {
   private db = inject(MockDb);
+  private uploads = new Map<string, ChatAttachment>();
+
+  upload(file: File): Observable<ChatAttachment> {
+    return defer(() => {
+      const att: ChatAttachment = { id: uid('att'), name: file.name, size: file.size, contentType: file.type || 'application/octet-stream' };
+      this.uploads.set(att.id, att);
+      return respond(att, 500 + Math.min(file.size / 20_000, 1500));
+    });
+  }
 
   conversations(): Observable<Conversation[]> {
     return defer(() =>
@@ -68,7 +79,8 @@ export class MockAgentApi extends AgentApi {
     return defer(() => {
       const conv = this.db.conversations.find((c) => c.id === conversationId);
       const now = new Date().toISOString();
-      const plan = this.plan(text, context);
+      const attachments = (context.attachmentIds ?? []).map((id) => this.uploads.get(id)).filter((a): a is ChatAttachment => !!a);
+      const plan = this.withExtras(this.plan(text, context), text, context, attachments);
       const assistantId = uid('m');
       const steps: AgentToolStep[] = plan.steps.map((s) => ({ id: uid('s'), ...s, status: 'running' }));
 
@@ -76,7 +88,10 @@ export class MockAgentApi extends AgentApi {
       const action = plan.actionKind && plan.submission ? buildActionDraft(plan.actionKind, plan.submission, context.channel) : undefined;
       if (action) this.db.actions.unshift(action);
       if (conv) {
-        conv.messages.push({ id: uid('m'), role: 'user', content: text, at: now });
+        conv.messages.push({
+          id: uid('m'), role: 'user', content: text, at: now,
+          attachments: attachments.length ? attachments : undefined, webSearch: context.webSearch || undefined,
+        });
         const msg: ChatMessage = {
           id: assistantId, role: 'assistant', content: plan.content, at: now,
           steps: steps.map((s) => ({ ...s, status: 'done' })), actionIds: action ? [action.id] : undefined,
@@ -268,6 +283,51 @@ export class MockAgentApi extends AgentApi {
       content:
         `I can help you work your book. Try:\n\n- *"What should I focus on today?"*\n- *"Summarise Harborview Cold Storage"*\n- *"Prepare a quote for Northwind Pharma"*\n- *"Draft a decline letter for Bayou Petrochem"*\n- *"What's missing on Lakeshore Logistics?"*\n- *"Which submissions are at risk of breaching SLA?"*\n\nAnything I draft (quotes, referral notes, letters, emails) waits for your one-click approval before it is sent.`,
     };
+  }
+
+  /**
+   * Layers attached files and web search on top of the intent plan:
+   * extra tool steps up front, an extra paragraph, and web citations with a url.
+   */
+  private withExtras(plan: Plan, raw: string, ctx: AgentContext, files: ChatAttachment[]): Plan {
+    if (!files.length && !ctx.webSearch) return plan;
+    const sub = plan.submission
+      ?? this.db.findSubmissionByText(raw)
+      ?? (ctx.submissionId ? this.db.submissions.find((s) => s.id === ctx.submissionId) : undefined);
+    const steps = [...plan.steps];
+    const citations = [...(plan.citations ?? [])];
+    const extra: string[] = [];
+    const generic = plan.steps.length === 0; // no intent matched: answer about the files / web instead of the help text
+
+    if (files.length) {
+      steps.unshift(...files.map((f) => ({ tool: 'read_attachment', label: `Read ${f.name}` })));
+      citations.push(...files.map((f) => ({ label: f.name, doc: f.name })));
+      const list = files.map((f) => `**${f.name}**`).join(', ');
+      extra.push(
+        generic
+          ? `I read ${list}${sub ? ` in the context of **${sub.insuredName}**` : ''}. I can:\n\n` +
+            `- Extract the fields (ACORD, SOV, loss runs) and compare them with ${sub ? 'the submission' : 'an existing submission'}\n` +
+            `- Check the risk against your appetite guidelines\n- Flag anything missing or inconsistent\n\nWhat would you like me to do with ${files.length > 1 ? 'them' : 'it'}?`
+          : `I also reviewed ${list}.`,
+      );
+    }
+
+    if (ctx.webSearch) {
+      const query = sub ? `${sub.insuredName} ${sub.state}` : raw.slice(0, 80);
+      steps.push({ tool: 'web_search', label: `Searched the web for "${query}"` });
+      citations.push({ label: `Web results: ${query}`, url: `https://www.bing.com/search?q=${encodeURIComponent(query)}` });
+      extra.push(
+        sub
+          ? `**From the web** (verify before relying on it):\n\n` +
+            `- Public information about **${sub.insuredName}** is consistent with the stated industry (${sub.industry}).\n` +
+            `- No recent news of major losses, litigation or regulatory action turned up in the search.\n` +
+            `- Open the web results below to review the sources.`
+          : `**From the web:** I searched for "${query}". Open the web results below to review the sources, and verify anything before relying on it.`,
+      );
+    }
+
+    const content = (generic ? extra : [plan.content, ...extra]).join('\n\n');
+    return { ...plan, steps, citations, content };
   }
 
   private needSubmission(what: string): Plan {

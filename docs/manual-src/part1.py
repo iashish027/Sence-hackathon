@@ -8,10 +8,10 @@ def architecture_diagram():
     d = Drawing(W, H)
     white = colors.white
     # clients
-    text(d, 0, H - 10, "CLIENTS", 7, True, PRIMARY)
+    text(d, 0, H - 10, "CLIENT + MICROSOFT 365", 7, True, PRIMARY)
     box(d, 0, H - 52, 88, 34, "Sense Web (SPA)", "Angular 17 + MSAL", fill=white)
-    box(d, 0, H - 94, 88, 34, "Microsoft Teams", "Sense bot + cards", fill=white)
-    box(d, 0, H - 136, 88, 34, "Outlook", "shared mailbox / add-in", fill=white)
+    box(d, 0, H - 94, 88, 34, "Microsoft Teams", "user's chats, read\nvia Graph (no bot)", stroke=MUTED)
+    box(d, 0, H - 136, 88, 34, "Outlook", "shared mailbox,\nread via Graph", stroke=MUTED)
     # edge
     text(d, 110, H - 10, "EDGE", 7, True, PRIMARY)
     box(d, 110, H - 80, 84, 46, "Azure Front Door", "WAF, TLS, CDN\nfor SPA assets", fill=white)
@@ -23,12 +23,10 @@ def architecture_diagram():
     sx = 218
     svc = [("sense-api", "REST: submissions, actions,\nnudges, dashboard, settings"),
            ("sense-agent", "Ask Sense chat, tool loop,\nSSE token stream"),
-           ("sense-bot", "Teams messaging endpoint,\nAdaptive Card actions"),
            ("sense-webhooks", "Graph change notifications,\nlifecycle events")]
     for i, (t, s) in enumerate(svc):
         box(d, sx, H - 52 - i * 42, 118, 34, t, s, fill=white)
         arrow(d, 194, H - 117, sx, H - 35 - i * 42)
-    arrow(d, 88, H - 77, 110, H - 110, dash=[2, 2])
     # workers
     wx = 360
     text(d, wx, H - 10, "ASYNC WORKERS", 7, True, PRIMARY)
@@ -39,7 +37,7 @@ def architecture_diagram():
     # bus
     box(d, 218, H - 222, 260, 26, "Azure Service Bus  (queues / topics, DLQ)", fill=colors.HexColor("#eef7ff"),
         stroke=colors.HexColor("#3b82f6"))
-    arrow(d, 277, H - 178, 277, H - 196, both=True)
+    arrow(d, 277, H - 136, 277, H - 196, both=True)
     arrow(d, 419, H - 178, 419, H - 196, both=True)
     # data
     bw = (W - 3 * 10) / 4
@@ -52,12 +50,12 @@ def architecture_diagram():
     text(d, 354, H - 236, "read / write", 6.3)
     # externals
     text(d, 0, H - 296, "EXTERNAL SERVICES (HTTPS from services and workers)", 7, True, PRIMARY)
-    ext = [("Microsoft Graph", "mail, Teams, users"), ("Claude API", "classify, extract, agent"),
+    ext = [("Microsoft Graph", "mail, Teams chats, users"), ("Claude API", "classify, extract, agent"),
            ("Enrichment vendors", "geocode, CAT, firmographics"), ("Rater / PAS", "quote, bind, renewals")]
     for i, (t, s) in enumerate(ext):
         box(d, i * (bw + 10), H - 336, bw, 32, t, s, fill=colors.HexColor("#fffaf0"), stroke=WARN)
-    text(d, 0, 4, "Solid arrows: synchronous HTTPS. Dashed: Teams -> bot traffic via Azure Bot Service. "
-                  "All services publish events to Redis for SSE fan-out.", 6.5)
+    text(d, 0, 4, "Arrows: synchronous HTTPS. Teams and Outlook are read through Microsoft Graph and shown "
+                  "inside Sense Web. Events fan out via Redis.", 6.5)
     return d
 
 
@@ -133,7 +131,7 @@ def hitl_diagram():
     arrow(d, 400, 90, 400, 112, MUTED)
     text(d, 404, 98, "retry", 6.4)
     text(d, 40, 58, "PATCH /draft (edit) keeps it pending", 6.4)
-    text(d, 0, 4, "Only the underwriter (web, Teams card or Outlook pane) can move an action out of 'pending'. "
+    text(d, 0, 4, "Only the underwriter, in the Sense web app, can move an action out of 'pending'. "
                   "The LLM can only create drafts.", 6.5)
     return d
 
@@ -157,13 +155,15 @@ def add(st):
                                  "extracted fields with confidence and source, documents, locations, losses, timeline.",
          "Submissions list, Submission detail"],
         ["Sense agent", "Claude-powered chat that answers questions and prepares drafts, streaming its tool steps, "
-                        "tokens and citations.", "Ask Sense page, Ctrl+K panel, Teams"],
+                        "tokens and citations. Users can attach documents and turn on web search per message.",
+         "Ask Sense page, Ctrl+K panel, submission copilot, Teams view"],
         ["Human in the loop", "Every agent output is a pending action. Nothing is sent or committed until an "
-                              "underwriter approves it in web, Teams or Outlook.", "Approvals, chat cards, Teams cards"],
+                              "underwriter approves it in the Sense web app.", "Approvals, chat cards"],
         ["Proactive nudges", "Rules engine that detects SLA risk/breach, pending referrals, broker follow-ups, "
-                             "renewals and status changes and pushes them to Teams, Outlook and the web app.",
-         "Nudge center, bell, toasts"],
-        ["Teams", "A Sense bot that delivers nudges and approval cards and answers questions.", "Teams preview"],
+                             "renewals and status changes, sets a severity, and shows them in the Sense web app.",
+         "Nudge center, bell, toasts, dashboard"],
+        ["Teams", "The underwriter's own Teams chats shown inside Sense, read and sent through Microsoft Graph, next "
+                  "to Sense nudges and approval cards. There is no Teams bot.", "Teams view"],
         ["Multi-tenant SaaS", "Many carriers and MGAs on one platform with strict data isolation and per-tenant "
                               "configuration (appetite, rules, SLA, branding, integrations).", "Settings"],
     ], [1.2, 3.2, 1.6])
@@ -200,7 +200,7 @@ def add(st):
     st.h1("Target architecture",
           "Sense is a cloud-native, event-driven system. Synchronous HTTPS handles user requests; a message bus "
           "decouples slow work (document extraction, LLM calls, email sending) so the UI stays fast and failures are "
-          "retried safely. The reference deployment is on **Microsoft Azure**, because the product lives inside "
+          "retried safely. The reference deployment is on **Microsoft Azure**, because the product connects to "
           "Microsoft 365 (Outlook, Teams, Entra ID) and the existing Sense client app already sits behind Azure API "
           "Management.")
     st.figure(architecture_diagram(), "Figure 2.1 - Sense production architecture (reference deployment on Azure)")
@@ -213,30 +213,29 @@ def add(st):
                                  "routing to services, SSE pass-through, versioning, partner API products.", "Units"],
         ["sense-api", "Core REST API (FastAPI). Submissions, mailbox views, actions, nudges, dashboard, settings, "
                       "users. Owns all writes to the domain tables.", "CPU / RPS"],
-        ["sense-agent", "Ask Sense. Runs the Claude tool loop and streams AgentStreamEvent over SSE. Stateless; "
-                        "conversation state lives in PostgreSQL.", "Concurrent streams"],
-        ["sense-bot", "Teams bot messaging endpoint (`/api/teams/messages`). Handles chat messages, Adaptive Card "
-                      "`Action.Execute`, installs, and sends proactive messages.", "RPS"],
+        ["sense-agent", "Ask Sense. Runs the Claude tool loop and streams AgentStreamEvent over SSE; accepts chat "
+                        "attachment uploads. Stateless; conversation state lives in PostgreSQL.", "Concurrent streams"],
         ["sense-webhooks", "Receives Microsoft Graph change and lifecycle notifications, validates them and "
                            "enqueues work. Must answer within 3 seconds.", "RPS"],
         ["pipeline-worker", "Consumes `pipeline.*` queues and runs the 7 ingestion stages.", "Queue depth (KEDA)"],
         ["action-executor", "Executes approved actions exactly once (send email via Graph, create quote in rater, "
-                            "update status, post to Teams).", "Queue depth"],
-        ["nudge-engine", "Scheduled rule evaluation (every 5 min) plus event-driven rules; writes nudges and fans "
-                         "out deliveries.", "Schedule"],
+                            "update status).", "Queue depth"],
+        ["nudge-engine", "Scheduled rule evaluation (every 5 min) plus event-driven rules; writes nudges with a "
+                         "severity and publishes them to the web app over SSE.", "Schedule"],
         ["graph-sync", "Renews Graph subscriptions, runs delta queries to catch missed notifications.", "Schedule"],
         ["PostgreSQL 16", "System of record. Row-Level Security per tenant. pgvector for document chunks.",
          "vCores / replicas"],
         ["Redis", "Pub/sub for SSE fan-out, caching, distributed locks, idempotency keys.", "Memory"],
         ["Service Bus", "Durable queues with retries, sessions and dead-letter queues.", "Messaging units"],
-        ["Blob Storage", "Raw emails (.eml), attachments, OCR output, generated letters/quotes.", "Managed"],
+        ["Blob Storage", "Raw emails (.eml), attachments, chat uploads, OCR output, generated letters/quotes.",
+         "Managed"],
         ["Key Vault", "Secrets, certificates, per-tenant integration credentials.", "Managed"],
     ], [1.4, 3.6, 1.0])
     st.h2("Start as a modular monolith")
     st.p("The boxes above are **deployables**, not separate codebases. Build one Python repository with clear "
          "internal modules (submissions, pipeline, agent, actions, nudges, graph, teams, tenancy) and ship it as a "
          "few container images that share the same code: `api` (sense-api + sense-agent + sense-webhooks routers), "
-         "`bot`, `worker` (pipeline-worker + action-executor) and `scheduler` (nudge-engine + graph-sync). Split a "
+         "`worker` (pipeline-worker + action-executor) and `scheduler` (nudge-engine + graph-sync). Split a "
          "module into its own service only when its scaling or release cadence really differs. This keeps the team "
          "fast while preserving the boundaries needed later.")
     st.h2("Key architectural decisions")
@@ -246,7 +245,7 @@ def add(st):
                            "are Microsoft 365 shops, Claude is also available inside Microsoft Foundry if a tenant "
                            "requires Azure-hosted inference."],
         ["Language", "Python 3.12 + FastAPI", "Best ecosystem for document AI (pypdf, openpyxl, pandas), the "
-                                              "Anthropic SDK, MSAL and the Microsoft 365 Agents SDK; async I/O for SSE."],
+                                              "Anthropic SDK and MSAL; async I/O for SSE."],
         ["Database", "PostgreSQL 16", "Relational integrity for submissions, JSONB for flexible extraction "
                                       "payloads, Row-Level Security for tenant isolation, pgvector for retrieval."],
         ["Async work", "Service Bus + workers", "LLM and document work takes seconds to minutes; must be retried, "
@@ -273,9 +272,9 @@ def add(st):
         ["Storage", "azure-storage-blob", "Managed identity auth; no account keys in config."],
         ["Identity", "PyJWT + JWKS, msal (Python)", "Token validation; client credentials and on-behalf-of flows."],
         ["Graph", "msgraph-sdk or plain httpx", "A thin typed client is often simpler; handle 429 and Retry-After."],
-        ["Teams bot", "Microsoft 365 Agents SDK (Python)", "Successor to the Bot Framework SDK; Adaptive Cards."],
         ["LLM", "anthropic (official Python SDK)", "Async client, streaming, tool use, structured outputs."],
-        ["Documents", "pypdf, pdfplumber, openpyxl, pandas, python-docx", "Deterministic parsing first, LLM second."],
+        ["Documents", "pypdf, pdfplumber, openpyxl, pandas, python-docx, extract-msg",
+         "Deterministic parsing first, LLM second. Also turns chat uploads (Word, Excel, CSV, .msg) into text."],
         ["Embeddings", "Voyage AI (or Azure OpenAI embeddings) + pgvector", "For document retrieval by the agent."],
         ["Scheduling", "Container Apps Jobs (cron) or APScheduler + Redis lock", "Nudge rules, subscription renewal."],
         ["Observability", "OpenTelemetry SDK -> Azure Monitor / App Insights", "Traces, metrics, logs, LLM spans."],
@@ -287,12 +286,11 @@ def add(st):
 sense-backend/
 ├── pyproject.toml                # uv / poetry, ruff, mypy, pytest config
 ├── alembic/                      # migrations (versions/*.py)
-├── docker/                       # Dockerfile.api, Dockerfile.worker, Dockerfile.bot, Dockerfile.scheduler
+├── docker/                       # Dockerfile.api, Dockerfile.worker, Dockerfile.scheduler
 ├── infra/                        # bicep/ or terraform/ (APIM, ACA, PG, Redis, SB, KV, Storage)
 ├── apim/                         # API definitions + policies (XML) checked into git
 ├── src/sense/
 │   ├── main_api.py               # FastAPI app: api + agent + webhooks routers
-│   ├── main_bot.py               # Teams bot app
 │   ├── main_worker.py            # Service Bus consumers (pipeline, actions)
 │   ├── main_scheduler.py         # nudge engine + graph sync jobs
 │   ├── core/                     # settings, logging, telemetry, errors, pagination, sse helpers
@@ -305,11 +303,12 @@ sense-backend/
 │   ├── pipeline/                 # stages/: received.py classify.py extract.py enrich.py appetite.py
 │   │                             #          triage.py route.py ; runner.py ; events.py
 │   ├── extraction/               # document classifiers, parsers (acord, sov, loss_run), llm prompts
-│   ├── agent/                    # router (SSE), loop.py, tools/, prompts/, context.py
+│   ├── agent/                    # router (SSE), loop.py, tools/, prompts/, context.py,
+│   │                             #   attachments.py (upload, scan, to content blocks), web_search.py
 │   ├── actions/                  # router, drafting (llm), executor/, state machine, outbox
-│   ├── nudges/                   # router, rules/, engine.py, delivery/ (web, teams, outlook)
+│   ├── nudges/                   # router, rules/, engine.py, severity.py, delivery.py (web SSE)
 │   ├── graph/                    # client.py, subscriptions.py, webhooks router, delta sync
-│   ├── teams/                    # bot handlers, cards/ (adaptive card templates), proactive.py
+│   ├── teams/                    # Teams view: chats via Graph (OBO) + the Sense feed, router
 │   ├── integrations/             # adapters: rater/, pas/, cat/, geocode/, firmographics/
 │   ├── dashboard/                # aggregate queries, materialized views refresh
 │   └── settings_api/             # integrations, appetite guidelines, nudge rules, /me
@@ -395,8 +394,7 @@ async def tenant_session(principal: Principal = Depends(get_principal),
         "as consented.",
         "The customer's Exchange admin restricts the app to the submissions mailbox (RBAC for Applications / "
         "Application Access Policy, chapter 10).",
-        "Sense creates the Graph subscription for the mailbox, installs the Teams app for the underwriter group, "
-        "seeds default appetite guidelines, nudge rules, SLA calendar and triage weights for the tenant's lines of "
+        "Sense creates the Graph subscription for the mailbox, seeds default appetite guidelines, nudge rules, SLA calendar and triage weights for the tenant's lines of "
         "business.",
         "Users sign in; their `users` rows are provisioned just in time from token claims (name, email, app roles).",
     ])

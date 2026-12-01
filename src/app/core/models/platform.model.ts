@@ -69,10 +69,10 @@ export interface PipelineEvent {
 }
 
 export const PIPELINE_STAGES: PipelineStage[] = [
-  { id: 'received', label: 'Received', description: 'Email captured from Outlook via Graph subscription' },
+  { id: 'received', label: 'Received', description: 'Email picked up from your Outlook inbox' },
   { id: 'classify', label: 'Classify', description: 'Is this a submission? New business, renewal, follow-up' },
-  { id: 'extract', label: 'Extract', description: 'Parse ACORD forms, SOV, loss runs & email body' },
-  { id: 'enrich', label: 'Enrich', description: 'Geocode, CAT scores, firmographics, web intel' },
+  { id: 'extract', label: 'Extract', description: 'Read ACORD forms, SOV, loss runs & email body' },
+  { id: 'enrich', label: 'Enrich', description: 'Add location hazards, CAT scores & company details' },
   { id: 'appetite', label: 'Appetite', description: 'Check against underwriting guidelines' },
   { id: 'triage', label: 'Triage', description: 'Score & prioritise against portfolio goals' },
   { id: 'route', label: 'Route', description: 'Assign underwriter & notify in Teams' },
@@ -100,7 +100,6 @@ export interface Nudge {
   body: string;
   at: string;
   read: boolean;
-  snoozedUntil?: string;
   submissionId?: string;
   submissionRef?: string;
   /** Where Sense delivered this nudge */
@@ -173,6 +172,22 @@ export interface AgentToolStep {
   detail?: string;
 }
 
+/** A file the user attached in chat. Uploaded first (POST /agent/attachments), then referenced by id. */
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  size: number; // bytes
+  contentType: string;
+}
+
+/** A source behind an answer: a submission, a document in its file, or a web page. */
+export interface ChatCitation {
+  label: string;
+  submissionId?: string;
+  doc?: string;
+  url?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -180,7 +195,11 @@ export interface ChatMessage {
   at: string;
   steps?: AgentToolStep[];
   actionIds?: string[];
-  citations?: { label: string; submissionId?: string; doc?: string }[];
+  citations?: ChatCitation[];
+  /** User messages: files attached to this message */
+  attachments?: ChatAttachment[];
+  /** User messages: web search was switched on for this message */
+  webSearch?: boolean;
   streaming?: boolean;
 }
 
@@ -198,12 +217,16 @@ export type AgentStreamEvent =
   | { type: 'step'; step: AgentToolStep }
   | { type: 'token'; text: string }
   | { type: 'action'; action: AgentAction }
-  | { type: 'citation'; citation: { label: string; submissionId?: string; doc?: string } }
+  | { type: 'citation'; citation: ChatCitation }
   | { type: 'done'; messageId: string };
 
 export interface AgentContext {
   submissionId?: string;
   channel: Channel;
+  /** Ids returned by POST /agent/attachments for files attached to this message */
+  attachmentIds?: string[];
+  /** Let the agent search the public web for this message */
+  webSearch?: boolean;
 }
 
 /* ==========================================================================

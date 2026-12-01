@@ -17,8 +17,7 @@ export class NudgeCenterStore {
 
   readonly nudges = signal<Nudge[]>([]);
   readonly loading = signal(true);
-  readonly visible = computed(() => this.nudges().filter((n) => !n.snoozedUntil || +new Date(n.snoozedUntil) < Date.now()));
-  readonly unreadCount = computed(() => this.visible().filter((n) => !n.read).length);
+  readonly unreadCount = computed(() => this.nudges().filter((n) => !n.read).length);
 
   start(): void {
     if (this.started) return;
@@ -55,12 +54,6 @@ export class NudgeCenterStore {
   markAllRead(): void {
     this.nudges.update((l) => l.map((n) => ({ ...n, read: true })));
     this.api.markAllRead().subscribe();
-  }
-
-  snooze(id: string, hours: number): void {
-    const until = new Date(Date.now() + hours * 3600_000).toISOString();
-    this.nudges.update((l) => l.map((n) => (n.id === id ? { ...n, read: true, snoozedUntil: until } : n)));
-    this.api.snooze(id, hours).subscribe();
   }
 }
 

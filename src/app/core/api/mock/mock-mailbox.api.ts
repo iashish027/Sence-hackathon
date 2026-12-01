@@ -37,18 +37,18 @@ export class MockMailboxApi extends MailboxApi {
 
       if (mail.pipeline.classification === 'Other' || (!seed && !existing)) {
         return this.steps([
-          ['received', `Captured message from ${mail.from.address}`],
-          ['classify', 'Classified as non-submission (newsletter / other) — skipped', undefined, 'failed'],
+          ['received', `Picked up email from ${mail.from.name}`],
+          ['classify', 'Not a submission (newsletter or other). Skipped', undefined, 'failed'],
         ]).pipe(tap({ complete: () => (mail.pipeline.state = 'not_submission') }));
       }
 
       const target = existing ?? buildSubmission(seed!);
       const attachments = mail.attachments.length;
       return this.steps([
-        ['received', `Captured message + ${attachments} attachment(s) via Graph subscription`],
-        ['classify', `${target.isRenewal ? 'Renewal' : 'New Business'} · ${target.lob} (confidence 97%)`],
-        ['extract', `Parsed ${target.documents.length} documents → ${target.extraction.fields.length} fields (avg confidence ${Math.round(target.extraction.overallConfidence * 100)}%)`, { fields: target.extraction.fields.length }],
-        ['enrich', `Geocoded ${target.locationsCount} location(s); added CAT scores & firmographics`],
+        ['received', `Picked up email with ${attachments} attachment(s)`],
+        ['classify', `${target.isRenewal ? 'Renewal' : 'New Business'} · ${target.lob}`],
+        ['extract', `Read ${target.documents.length} documents and captured ${target.extraction.fields.length} details`, { fields: target.extraction.fields.length }],
+        ['enrich', `Mapped ${target.locationsCount} location(s) and added CAT scores & company details`],
         ['appetite', `${target.appetite.fit === 'in' ? 'In appetite' : target.appetite.fit === 'borderline' ? 'Borderline' : 'Out of appetite'} · ${target.appetite.rules.filter((r) => r.result === 'pass').length}/${target.appetite.rules.length} rules passed`],
         ['triage', `Triage score ${target.triage.score} (${target.triage.band}) · ${target.missingInfo.length} missing item(s)`],
         ['route', `Assigned to ${target.underwriter.name} · posted to Teams`, undefined, 'done', target.id],

@@ -16,8 +16,8 @@ import { Toast, ToastService } from '../core/state/toast.service';
           <div class="grow">
             <div class="row gap-4">
               <span class="strong small">{{ t.title }}</span>
-              @if (t.channel === 'teams') { <span class="pill pill-teams xs ml-auto"><i class="bi bi-microsoft-teams"></i>Also in Teams</span> }
-              @if (t.channel === 'outlook') { <span class="pill pill-outlook xs ml-auto"><i class="bi bi-microsoft"></i>Also in Outlook</span> }
+              @if (t.channel === 'teams') { <span class="pill pill-teams xs ml-auto"><i class="bi bi-microsoft-teams"></i>From Teams</span> }
+              @if (t.channel === 'outlook') { <span class="pill pill-outlook xs ml-auto"><i class="bi bi-microsoft"></i>From Outlook</span> }
             </div>
             @if (t.body) { <div class="xs muted mt-4">{{ t.body }}</div> }
           </div>

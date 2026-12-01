@@ -13,8 +13,8 @@ import { environment } from '../../../../environments/environment';
  *                            notificationUrl: 'https://<sense-api>/webhooks/graph' }
  *     -> webhook fires on new mail -> backend fetches message + attachments
  *     -> runs the extraction pipeline -> pushes PipelineEvents / Nudges to the UI (SSE).
- *  2. Teams (server-side): a Bot Framework / Teams app sends proactive Adaptive Cards
- *     (nudges, approvals) and receives Action.Execute callbacks for one-click approvals.
+ *  2. Teams: read and send the user's chats (/me/chats, /chats/{id}/messages) and show
+ *     them inside Sense. No Teams bot; nudges and approvals are handled in the workspace.
  *  3. Browser (this client, delegated): optional direct calls such as "send from my
  *     mailbox" or "open this thread in Outlook". The authInterceptor adds the Graph token.
  * ─────────────────────────────────────────────────────────────────────────────

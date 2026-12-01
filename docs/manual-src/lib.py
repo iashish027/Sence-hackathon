@@ -311,7 +311,7 @@ class ManualDoc(BaseDocTemplate):
         canv.setFont("Body", 11.5)
         canv.setFillColor(colors.HexColor("#d9d6ff"))
         lines = ["Architecture, API gateway, authentication, multi-tenancy, database schemas,",
-                 "Outlook ingestion pipeline, Teams bot, Sense agent, human-in-the-loop actions,",
+                 "Outlook ingestion pipeline, Teams via Graph, Sense agent, human-in-the-loop actions,",
                  "proactive nudges, security, deployment and a step-by-step build plan."]
         for i, l in enumerate(lines):
             canv.drawString(MARGIN, PAGE_H - 128 * mm - i * 6 * mm, l)

@@ -1,7 +1,7 @@
 <!-- ================= Announcement ================= -->
 <div class="announce">
   <span class="pill pill-new">New</span>
-  <span>Sense now lives inside <b>Microsoft Teams</b> and <b>Outlook</b>: nudges and one-click approvals where underwriters already work.</span>
+  <span>Sense now connects to <b>Outlook</b> and <b>Microsoft Teams</b>: your mailbox, chats, nudges and approvals in one workspace.</span>
   <a href="#integrations" (click)="scrollTo('integrations', $event)">See how <i class="bi bi-arrow-right"></i></a>
 </div>
 
@@ -31,17 +31,17 @@
   <div class="hero-grid wrap-x">
     <div class="hero-copy">
       <span class="eyebrow-pill"><i class="bi bi-stars"></i> The AI workbench for commercial underwriters</span>
-      <h1>From broker email to <span class="grad">bound decision</span> in minutes, not days.</h1>
+      <h1>Every broker email becomes a <span class="grad">decision-ready</span> submission.</h1>
       <p class="lead">
         Sense reads every submission that lands in Outlook, extracts the data, checks your appetite, scores the risk and flags what is
-        missing. Then it nudges you in Teams and drafts the quote, referral or decline for your one-click approval.
+        missing. Then it nudges you when something needs attention and drafts the quote, referral or decline for your one-click approval.
       </p>
       <div class="hero-ctas">
         <a class="btn btn-primary btn-lg" routerLink="/app/dashboard">Open the workspace <i class="bi bi-arrow-right"></i></a>
         <a class="btn btn-ghost-light btn-lg" href="#cta" (click)="scrollTo('cta', $event)"><i class="bi bi-calendar2-check"></i> Book a demo</a>
       </div>
       <div class="hero-proof">
-        <span><i class="bi bi-microsoft"></i> Built on Microsoft Graph</span>
+        <span><i class="bi bi-microsoft"></i> Connects to Outlook &amp; Teams</span>
         <span><i class="bi bi-shield-check"></i> Human-in-the-loop by design</span>
         <span><i class="bi bi-buildings"></i> Multi-tenant SaaS</span>
       </div>
@@ -132,16 +132,6 @@
   </div>
 </section>
 
-<!-- ================= Segments ================= -->
-<section class="segments wrap-x">
-  <p class="eyebrow center">Built as a product for every kind of risk-bearing team</p>
-  <div class="seg-row">
-    @for (s of segments; track s) {
-      <span class="seg">{{ s }}</span>
-    }
-  </div>
-</section>
-
 <!-- ================= Problem + stats ================= -->
 <section class="section wrap-x">
   <div class="sec-head">
@@ -215,15 +205,15 @@
 <section class="section dark" id="integrations">
   <div class="wrap-x int-grid">
     <div>
-      <span class="eyebrow light">Outlook & Teams, natively</span>
-      <h2>Sense comes to you, wherever you already work.</h2>
+      <span class="eyebrow light">Outlook & Teams, built in</span>
+      <h2>Your inbox, your chats and your risks, in one workspace.</h2>
       <p class="lead-sm">
-        Proactive nudges arrive in Teams and Outlook at the right moment, with the next action already prepared. Ask questions in
-        the Teams chat and get answers grounded in the submission file.
+        Sense connects to your Outlook mailbox and Teams through Microsoft Graph, so broker threads, nudges and approvals sit right
+        next to the submission data. No switching between apps.
       </p>
       <div class="int-badges">
         <div class="int"><i class="bi bi-microsoft" style="color:#4aa3ff"></i><div><b>Outlook</b><span>Shared-mailbox ingestion, in-thread replies</span></div></div>
-        <div class="int"><i class="bi bi-microsoft-teams" style="color:#a3a6ff"></i><div><b>Teams</b><span>Sense bot, adaptive cards, one-click approvals</span></div></div>
+        <div class="int"><i class="bi bi-microsoft-teams" style="color:#a3a6ff"></i><div><b>Teams</b><span>Chats and approval cards inside Sense</span></div></div>
         <div class="int"><i class="bi bi-plug" style="color:#5eead4"></i><div><b>Your stack</b><span>Rating, policy admin, CAT models via API</span></div></div>
       </div>
     </div>
@@ -235,7 +225,7 @@
             <div class="n-title">{{ n.title }}</div>
             <div class="n-body">{{ n.body }}</div>
           </div>
-          <i class="bi bi-microsoft-teams n-ch"></i>
+          <i class="bi bi-bell n-ch"></i>
         </div>
       }
     </div>
@@ -249,7 +239,7 @@
       <span class="eyebrow">Agentic actions, human in the loop</span>
       <h2>Agents prepare the work. You make the call.</h2>
       <p class="muted mt-8">
-        Ask in Outlook, Teams or the Sense workspace: <i>"Prepare a quote for Harborview"</i> or <i>"Draft a decline for Bayou"</i>.
+        Ask Sense from any submission or the chat panel: <i>"Prepare a quote for Harborview"</i> or <i>"Draft a decline for Bayou"</i>.
         Sense drafts it, shows its reasoning, and waits. Nothing is sent or committed until you approve it with one click.
       </p>
       <div class="grid grid-2 mt-24 gap-12">

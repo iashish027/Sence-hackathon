@@ -12,7 +12,7 @@ export const NUDGES: Nudge[] = [
   {
     id: 'n2', type: 'new_submission', severity: 'info', at: minutesAgo(14), read: false,
     title: 'New submission in Outlook – Silverline Marine Terminals',
-    body: 'Riley Chen (Platinum) sent a $61.5M property submission. Run the Sense pipeline to extract and triage it.',
+    body: 'Riley Chen (Platinum) sent a $61.5M property submission. Let Sense process it to extract the details and triage it.',
     deliveredVia: ['teams', 'outlook', 'web'], suggestedAction: { label: 'Open inbox', kind: 'open' },
   },
   {

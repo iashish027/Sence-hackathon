@@ -3,7 +3,7 @@
     <div>
       <h1>Nudges</h1>
       <p class="subtitle">
-        Proactive alerts Sense pushes to you in Teams, Outlook and here: SLA breaches, referrals, broker follow-ups, renewals and status changes.
+        Proactive alerts Sense raises for you: SLA breaches, referrals, broker follow-ups, renewals and status changes.
       </p>
     </div>
     <div class="row">
@@ -68,7 +68,6 @@
                   </button>
                 }
                 <div class="row gap-4">
-                  <button class="btn btn-ghost btn-sm" title="Snooze 4 hours" (click)="store.snooze(n.id, 4)"><i class="bi bi-moon"></i>Snooze 4h</button>
                   @if (!n.read) {
                     <button class="btn btn-ghost btn-sm btn-icon" title="Mark read" (click)="store.markRead(n.id)"><i class="bi bi-check2"></i></button>
                   }
@@ -120,15 +119,15 @@
         <div class="card-body col gap-12 small">
           <div class="how">
             <span class="hi pill-primary"><i class="bi bi-lightning-charge"></i></span>
-            <div><b>Real-time stream:</b> the Sense backend pushes nudges to this app over SSE (<code class="mono">/nudges/stream</code>) as soon as a rule fires.</div>
+            <div><b>In Sense:</b> nudges appear here and in the bell the moment something needs your attention.</div>
           </div>
           <div class="how">
             <span class="hi pill-teams"><i class="bi bi-microsoft-teams"></i></span>
-            <div><b>Teams:</b> the Sense bot sends proactive Adaptive Cards with one-click actions (approve, prepare, open).</div>
+            <div><b>Teams:</b> Sense messages you with one-click buttons to approve, prepare or open.</div>
           </div>
           <div class="how">
             <span class="hi pill-outlook"><i class="bi bi-microsoft"></i></span>
-            <div><b>Outlook:</b> digest emails and in-thread reminders via Microsoft Graph (<code class="mono">Mail.Send</code>).</div>
+            <div><b>Outlook:</b> summary emails and reminders in the broker's original thread.</div>
           </div>
         </div>
       </div>

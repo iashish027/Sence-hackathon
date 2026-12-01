@@ -230,8 +230,8 @@ function buildTimeline(s: SubmissionSeed): TimelineEvent[] {
   const t0 = s.receivedHoursAgo;
   const events: TimelineEvent[] = [
     { id: `${s.id}_t1`, at: hoursAgo(t0), channel: 'outlook', actor: broker.name, kind: 'email', text: `Submission emailed to submissions inbox with ${DOCS_BY_LOB[s.lob].length - 1} attachments` },
-    { id: `${s.id}_t2`, at: hoursAgo(t0 - 0.02), channel: 'system', actor: 'Sense Pipeline', kind: 'pipeline', text: 'Classified as ' + (s.isRenewal ? 'Renewal' : 'New Business') + ' and extracted' },
-    { id: `${s.id}_t3`, at: hoursAgo(t0 - 0.04), channel: 'system', actor: 'Sense Pipeline', kind: 'pipeline', text: `Triage score ${s.triage.score} · appetite ${s.appetite.fit === 'in' ? 'In appetite' : s.appetite.fit === 'borderline' ? 'Borderline' : 'Out of appetite'}` },
+    { id: `${s.id}_t2`, at: hoursAgo(t0 - 0.02), channel: 'system', actor: 'Sense', kind: 'pipeline', text: 'Classified as ' + (s.isRenewal ? 'Renewal' : 'New Business') + ' and extracted' },
+    { id: `${s.id}_t3`, at: hoursAgo(t0 - 0.04), channel: 'system', actor: 'Sense', kind: 'pipeline', text: `Triage score ${s.triage.score} · appetite ${s.appetite.fit === 'in' ? 'In appetite' : s.appetite.fit === 'borderline' ? 'Borderline' : 'Out of appetite'}` },
     { id: `${s.id}_t4`, at: hoursAgo(t0 - 0.05), channel: 'teams', actor: 'Sense', kind: 'nudge', text: `Routed to ${uw.name} and posted to Teams` },
   ];
   if (s.missing.length) {

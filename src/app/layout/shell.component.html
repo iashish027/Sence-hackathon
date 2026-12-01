@@ -24,10 +24,10 @@
     <div class="sidebar-bottom">
       <div class="connections">
         <div class="eyebrow lbl">Connected</div>
-        <div class="conn" title="Outlook mailbox connected via Microsoft Graph">
+        <div class="conn" title="Outlook mailbox connected">
           <i class="bi bi-microsoft" style="color: var(--outlook)"></i><span class="lbl">Outlook</span><span class="live-dot"></span>
         </div>
-        <div class="conn" title="Teams bot connected via Microsoft Graph">
+        <div class="conn" title="Microsoft Teams connected">
           <i class="bi bi-microsoft-teams" style="color: var(--teams)"></i><span class="lbl">Teams</span><span class="live-dot"></span>
         </div>
       </div>
@@ -48,10 +48,6 @@
         <i class="bi bi-search"></i>
         <input class="input" name="q" [(ngModel)]="search" placeholder="Search insureds, brokers, references…" />
       </form>
-
-      @if (mockMode) {
-        <span class="pill pill-warning demo" title="environment.useMockApi = true"><i class="bi bi-database"></i>Demo data</span>
-      }
 
       <div class="top-actions">
         <button class="btn btn-soft ask" (click)="panel.show()">

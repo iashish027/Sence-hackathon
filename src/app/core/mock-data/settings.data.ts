@@ -3,13 +3,13 @@ import { minutesAgo } from './time';
 
 export const INTEGRATIONS: IntegrationStatus[] = [
   {
-    id: 'outlook', name: 'Microsoft Outlook', description: 'Ingest submissions from shared mailboxes and send broker emails',
+    id: 'outlook', name: 'Microsoft Outlook', description: 'Picks up submissions from your shared mailbox and sends broker emails',
     connected: true, account: 'submissions@northbridge-demo.com', lastSyncAt: minutesAgo(1), health: 'healthy',
     scopes: ['Mail.Read', 'Mail.ReadWrite', 'Mail.Send'],
   },
   {
-    id: 'teams', name: 'Microsoft Teams', description: 'Sense bot for nudges, Q&A and one-click approvals',
-    connected: true, account: 'Northbridge Underwriting (tenant)', lastSyncAt: minutesAgo(2), health: 'healthy',
+    id: 'teams', name: 'Microsoft Teams', description: 'Teams chats, nudges and one-click approvals inside Sense',
+    connected: true, account: 'Northbridge Underwriting', lastSyncAt: minutesAgo(2), health: 'healthy',
     scopes: ['Chat.ReadWrite', 'ChannelMessage.Send', 'TeamsActivity.Send'],
   },
   {
@@ -18,14 +18,14 @@ export const INTEGRATIONS: IntegrationStatus[] = [
   },
   {
     id: 'rater', name: 'Rating Engine', description: 'Price quotes against your filed rating algorithms',
-    connected: true, account: 'Rater API v3', lastSyncAt: minutesAgo(9), health: 'healthy',
+    connected: true, account: 'Northbridge Rater', lastSyncAt: minutesAgo(9), health: 'healthy',
   },
   {
     id: 'cat_model', name: 'CAT Modelling', description: 'AAL / PML from Verisk, Moody’s RMS or KatRisk',
     connected: true, account: 'Verisk Touchstone', lastSyncAt: minutesAgo(30), health: 'degraded',
   },
   {
-    id: 'data_enrichment', name: 'Data Enrichment', description: 'Firmographics, geocoding, hazard & web intel',
+    id: 'data_enrichment', name: 'Data Enrichment', description: 'Company details, location hazards & web research',
     connected: true, account: '3 providers', lastSyncAt: minutesAgo(4), health: 'healthy',
   },
 ];

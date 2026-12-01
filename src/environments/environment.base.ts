@@ -19,8 +19,8 @@ export const baseEnvironment = {
   /** Tenant / carrier this deployment is configured for (product is multi-tenant). */
   tenant: {
     id: 'demo',
-    name: 'Northbridge Specialty',
-    logoText: 'NS',
+    name: 'Velocity',
+    logoText: 'V',
   },
 
   /**

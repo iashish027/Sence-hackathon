@@ -54,7 +54,7 @@ export class NudgesComponent implements OnInit {
   readonly busyId = signal<string | null>(null);
 
   readonly counts = computed(() => {
-    const list = this.store.visible();
+    const list = this.store.nudges();
     const out: Record<string, number> = {};
     for (const f of FILTERS) out[f.id] = f.types ? list.filter((n) => f.types!.includes(n.type)).length : list.length;
     return out;
@@ -63,12 +63,12 @@ export class NudgesComponent implements OnInit {
   readonly items = computed(() => {
     const f = FILTERS.find((x) => x.id === this.active())!;
     return this.store
-      .visible()
+      .nudges()
       .filter((n) => !f.types || f.types.includes(n.type))
       .filter((n) => !this.unreadOnly() || !n.read);
   });
 
-  readonly criticalCount = computed(() => this.store.visible().filter((n) => n.severity === 'critical' && !n.read).length);
+  readonly criticalCount = computed(() => this.store.nudges().filter((n) => n.severity === 'critical' && !n.read).length);
 
   ngOnInit(): void {
     this.api.rules().subscribe((r) => this.rules.set(r));

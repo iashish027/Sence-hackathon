@@ -30,6 +30,20 @@
         @for (m of messages(); track $index) {
           @if (m.role === 'user') {
             <div class="msg user fade-up">
+              @if (m.attachments?.length || m.webSearch) {
+                <div class="sent-extras">
+                  @for (f of m.attachments ?? []; track f.id) {
+                    <span class="file-chip sent" [title]="f.name">
+                      <i class="bi" [class]="fileIcon(f.name)"></i>
+                      <span class="fname">{{ f.name }}</span>
+                      <span class="fsize">{{ fileSize(f.size) }}</span>
+                    </span>
+                  }
+                  @if (m.webSearch) {
+                    <span class="web-tag"><i class="bi bi-globe2"></i>Web search</span>
+                  }
+                </div>
+              }
               <div class="bubble">{{ m.content }}</div>
             </div>
           } @else {
@@ -42,7 +56,7 @@
                       @if (m.streaming && !m.content) {
                         <i class="bi bi-arrow-repeat spin"></i> Working…
                       } @else {
-                        <i class="bi bi-tools"></i> Used {{ m.steps!.length }} tool{{ m.steps!.length > 1 ? 's' : '' }}
+                        <i class="bi bi-list-check"></i> {{ m.steps!.length }} step{{ m.steps!.length > 1 ? 's' : '' }}
                       }
                     </summary>
                     <ul>
@@ -52,7 +66,6 @@
                           @else if (s.status === 'done') { <i class="bi bi-check-circle-fill text-success"></i> }
                           @else { <i class="bi bi-x-circle-fill text-danger"></i> }
                           <span>{{ s.label }}</span>
-                          <code class="tool">{{ s.tool }}</code>
                         </li>
                       }
                     </ul>
@@ -73,7 +86,9 @@
                   <div class="cites">
                     <span class="xs faint">Sources</span>
                     @for (c of m.citations; track $index) {
-                      @if (c.submissionId) {
+                      @if (c.url) {
+                        <a class="cite" [href]="c.url" target="_blank" rel="noopener noreferrer"><i class="bi bi-globe2"></i>{{ c.label }}<i class="bi bi-box-arrow-up-right ext"></i></a>
+                      } @else if (c.submissionId) {
                         <a class="cite" [routerLink]="['/app/submissions', c.submissionId]"><i class="bi bi-link-45deg"></i>{{ c.label }}</a>
                       } @else {
                         <span class="cite"><i class="bi bi-file-earmark"></i>{{ c.label }}</span>
@@ -90,19 +105,42 @@
   </div>
 
   <div class="composer">
-    <div class="box">
+    <div class="box" [class.dragging]="dragging()" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+      @if (dragging()) {
+        <div class="drop-hint"><i class="bi bi-cloud-arrow-up"></i> Drop files to attach</div>
+      }
       @if (submissionLabel()) {
-        <div class="ctx"><i class="bi bi-paperclip"></i> Context: <b>{{ submissionLabel() }}</b></div>
+        <div class="ctx"><i class="bi bi-link-45deg"></i> Context: <b>{{ submissionLabel() }}</b></div>
+      }
+      @if (files().length) {
+        <div class="files">
+          @for (f of files(); track f.key) {
+            <span class="file-chip" [class.busy]="f.status === 'uploading'" [title]="f.name">
+              @if (f.status === 'uploading') { <i class="bi bi-arrow-repeat spin"></i> } @else { <i class="bi" [class]="fileIcon(f.name)"></i> }
+              <span class="fname">{{ f.name }}</span>
+              <span class="fsize">{{ f.status === 'uploading' ? 'Uploading…' : fileSize(f.size) }}</span>
+              <button class="x" (click)="removeFile(f.key)" [attr.aria-label]="'Remove ' + f.name"><i class="bi bi-x"></i></button>
+            </span>
+          }
+        </div>
       }
       <textarea #inputEl rows="1" [(ngModel)]="text" (keydown)="onKey($event)" [placeholder]="placeholder()" [disabled]="streaming()"></textarea>
-      <div class="row">
+      <div class="row tools-row">
+        <input #fileInput type="file" multiple hidden [accept]="accept" (change)="onFilePicked($event)" />
+        <button class="tool" (click)="fileInput.click()" [disabled]="streaming()" title="Attach documents (PDF, Word, Excel, CSV, email, images)" aria-label="Attach documents">
+          <i class="bi bi-paperclip"></i>
+        </button>
+        <button class="tool" [class.on]="webSearch()" (click)="webSearch.set(!webSearch())" [attr.aria-pressed]="webSearch()"
+          title="Let Sense search the public web for this message">
+          <i class="bi bi-globe2"></i><span class="tool-label">Web search</span>
+        </button>
         <span class="xs faint hint">
           <i class="bi bi-shield-check"></i> Actions need your approval · Enter to send
         </span>
         @if (streaming()) {
           <button class="btn btn-sm send" (click)="stop()" title="Stop"><i class="bi bi-stop-fill"></i></button>
         } @else {
-          <button class="btn btn-primary btn-sm send" (click)="send()" [disabled]="!text.trim()" title="Send"><i class="bi bi-arrow-up"></i></button>
+          <button class="btn btn-primary btn-sm send" (click)="send()" [disabled]="!canSend()" [title]="uploading() ? 'Waiting for uploads…' : 'Send'"><i class="bi bi-arrow-up"></i></button>
         }
       </div>
     </div>

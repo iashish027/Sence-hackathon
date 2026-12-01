@@ -85,26 +85,31 @@ Content-Type: application/problem+json
         ["GET", "`/agent/conversations/{id}`", "-", "`Conversation` with messages."],
         ["POST", "`/agent/conversations`", "`{title?, submissionId?, channel}`", "`Conversation`"],
         ["DELETE", "`/agent/conversations/{id}`", "-", "204 (soft delete)."],
-        ["POST", "`/agent/conversations/{id}/messages`", "`{text, context:{submissionId?, channel}}`",
-         "SSE of `AgentStreamEvent`: `step`, `token`, `citation`, `action`, then `done`."],
+        ["POST", "`/agent/attachments`", "multipart, field `file`", "`ChatAttachment` {id, name, size, contentType}. "
+                                                                     "Max 25 MB; allowed types in chapter 12. Uploaded as soon as "
+                                                                     "the user attaches a file, before the message is sent."],
+        ["POST", "`/agent/conversations/{id}/messages`", "`{text, context:{submissionId?, channel, attachmentIds?, "
+                                                         "webSearch?}}`",
+         "SSE of `AgentStreamEvent`: `step`, `token`, `citation`, `action`, then `done`. Web sources arrive as "
+         "citations with a `url`. 400 `attachment_not_found` if an id is not the caller's or not scanned clean."],
     ])
     st.h2("Nudges")
     endpoints([
-        ["GET", "`/nudges`", "-", "`Nudge[]` for the caller, excluding snoozed, newest first (limit 200)."],
+        ["GET", "`/nudges`", "-", "`Nudge[]` for the caller, newest first (limit 200)."],
         ["GET", "`/nudges/stream`", "header `Last-Event-ID?`", "SSE of `Nudge`; heartbeat every 15 s."],
         ["POST", "`/nudges/{id}/read`", "-", "204"],
         ["POST", "`/nudges/read-all`", "-", "204"],
-        ["POST", "`/nudges/{id}/snooze`", "`{hours}`", "204"],
         ["GET", "`/nudges/rules`", "-", "`NudgeRule[]`"],
         ["PUT", "`/nudges/rules/{id}`", "`NudgeRule`", "`NudgeRule`. Manager+."],
     ])
     st.h2("Dashboard and Teams")
     endpoints([
         ["GET", "`/dashboard/summary`", "query: `range=7d|30d|90d`", "`DashboardSummary`"],
-        ["GET", "`/teams/chats`", "-", "`TeamsChat[]`: the user's Sense bot conversation history from our DB "
-                                       "(and optionally recent Graph chats)."],
-        ["POST", "`/teams/chats/{id}/messages`", "`{text}`", "`TeamsMessage`. For the bot chat it is routed to the "
-                                                             "agent and the answer is posted in Teams too."],
+        ["GET", "`/teams/chats`", "-", "`TeamsChat[]`: the user's Teams chats from Graph (`kind` `person` / "
+                                       "`channel`) plus one Sense feed (`kind: 'bot'`, id `sense`) built from the "
+                                       "user's nudges and pending actions. See chapter 11."],
+        ["POST", "`/teams/chats/{id}/messages`", "`{text}`", "`TeamsMessage`. Graph chat: sent as the user via OBO. "
+                                                             "Sense feed: routed to the agent; never posted to Teams."],
     ])
     st.h2("Backend-only endpoints (not called by the SPA)")
     endpoints([
@@ -112,7 +117,6 @@ Content-Type: application/problem+json
                                                                              "text/plain on creation; else 202 within 3 s."],
         ["POST", "`/api/graph/lifecycle`", "Graph lifecycle events", "Handles `reauthorizationRequired`, "
                                                                      "`subscriptionRemoved`, `missed`."],
-        ["POST", "`/api/teams/messages`", "Bot Framework activity", "Validated by the Agents SDK."],
         ["GET", "`/onboarding/consent-callback`", "`tenant, admin_consent, error?`", "Records directory consent; "
                                                                                     "redirects to Settings."],
         ["POST", "`/api/admin/tenants` ...", "tenant payload", "Internal admin API (Sense staff only)."],
@@ -126,7 +130,7 @@ Content-Type: application/problem+json
         "SAS URL) for an in-app PDF preview.",
         "`GET /search?q=` - global search for the top bar (submissions, brokers, emails).",
         "`POST /actions/{id}/retry` - re-run a `failed` action execution.",
-        "`GET /actions/stream` - SSE for action status changes so Approvals updates when someone approves in Teams.",
+        "`GET /actions/stream` - SSE for action status changes so Approvals updates when someone approves in another tab or on another device.",
     ])
     st.h2("Server-Sent Events protocol")
     st.p("The frontend helper `sseStream()` reads `data:` lines, splits frames on a blank line, parses each data "
@@ -152,9 +156,12 @@ id: 4
 data: {"type":"citation","citation":{"label":"SOV_2026.xlsx","submissionId":"sub_01J...","doc":"doc_01J..."}}
 
 id: 5
-data: {"type":"action","action":{"id":"act_01J...","kind":"quote","status":"pending", "...": "..."}}
+data: {"type":"citation","citation":{"label":"Harbor Logistics - About us","url":"https://www.example.com/about"}}
 
 id: 6
+data: {"type":"action","action":{"id":"act_01J...","kind":"quote","status":"pending", "...": "..."}}
+
+id: 7
 data: {"type":"done","messageId":"msg_01J..."}
 """, "Agent stream example (each frame is one AgentStreamEvent)")
     st.code("""

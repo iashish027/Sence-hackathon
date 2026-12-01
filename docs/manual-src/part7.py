@@ -53,7 +53,7 @@ def add(st):
     st.b([
         "**OpenTelemetry** in every service (FastAPI, SQLAlchemy, httpx, Redis, Service Bus instrumentations) "
         "exporting to Azure Monitor / Application Insights. Propagate `traceparent` through Service Bus "
-        "application properties so one trace spans webhook -> pipeline stages -> nudge -> Teams card.",
+        "application properties so one trace spans webhook -> pipeline stages -> nudge -> SSE.",
         "**Standard attributes:** `tenant.id`, `user.id`, `submission.id`, `run.id`, `action.id`, `llm.model`, "
         "`llm.input_tokens`, `llm.output_tokens`.",
         "**Structured JSON logs** with the same ids; never log bodies.",
@@ -87,7 +87,7 @@ def add(st):
     st.table([
         ["Resource", "Dev", "Staging", "Production"],
         ["Container Apps environment (VNet)", "1, consumption", "1, workload profiles", "1-2 regions, workload profiles"],
-        ["Apps: api, bot, worker, scheduler jobs", "min 0-1 replicas", "min 1", "api min 3, worker KEDA 2-30"],
+        ["Apps: api, worker, scheduler jobs", "min 0-1 replicas", "min 1", "api min 3, worker KEDA 2-30"],
         ["API Management", "Developer", "Standard v2", "Premium v2 (or Standard v2 + Front Door)"],
         ["PostgreSQL Flexible Server", "Burstable B2s", "GP 4 vCore", "GP/MO 8+ vCore, zone-redundant HA, read replica"],
         ["Azure Cache for Redis", "Basic C0", "Standard C1", "Premium P1 (VNet, persistence)"],
@@ -103,7 +103,7 @@ def add(st):
         "**On pull request:** ruff, mypy, unit tests, integration tests with Testcontainers (PostgreSQL + "
         "pgvector, Redis, Azurite), contract tests against the frontend models, SAST, `alembic upgrade --sql` "
         "dry-run.",
-        "**On merge to main:** build images (api, bot, worker, scheduler), scan, push to Azure Container Registry "
+        "**On merge to main:** build images (api, worker, scheduler), scan, push to Azure Container Registry "
         "with the git SHA tag, deploy to dev automatically.",
         "**Promote to staging:** run migrations (expand-only), deploy with a new revision, run smoke tests and the "
         "LLM evaluation suite, then shift traffic.",
@@ -132,14 +132,17 @@ def add(st):
                              "without `app.tenant_id` return nothing.", "parametrised pytest suite"],
         ["Contract", "JSON responses validate against JSON Schemas generated from the frontend TypeScript models "
                      "(`ts-json-schema-generator`). Fails CI if backend drifts.", "jsonschema"],
-        ["External APIs", "Graph, Bot Service and vendor APIs mocked at HTTP level; recorded fixtures for "
-                          "notifications and attachments.", "respx, vcrpy"],
+        ["External APIs", "Graph (mail and Teams chats) and vendor APIs mocked at HTTP level; recorded fixtures "
+                          "for notifications, attachments and web search results.", "respx, vcrpy"],
+        ["Chat attachments", "Size and type limits, MIME sniffing, infected-file rejection, ownership checks "
+                             "(another user's attachment id returns 400), orphan clean-up.", "pytest"],
         ["LLM evaluation", "Labelled set of 200+ real (anonymised) submissions per LOB: field-level precision/"
                            "recall for extraction, classification accuracy, risk summary faithfulness (grader "
                            "checks every claim against source), draft quality rubric. Run on every prompt or "
                            "model change; block regressions.", "pytest + eval harness, LLM-as-judge with rubric"],
         ["End to end", "Angular app with `useMockApi=false` against staging: inbox pipeline, approve from web, "
-                       "approve from Teams card.", "Playwright"],
+                       "Ask Sense with an attached PDF and with web search on, Teams view lists and sends a chat.",
+         "Playwright"],
         ["Load", "500 emails burst per tenant, 2k concurrent SSE connections, agent concurrency.", "k6 / Locust"],
         ["Security", "OWASP ZAP baseline on staging, dependency and image scanning, yearly pen test.", "ZAP, Trivy"],
     ], [1.1, 3.6, 1.3])
@@ -207,23 +210,25 @@ def add(st):
           "in the same thread; status Declined; audit complete."]),
         ("Phase 4 - Sense agent (3 weeks)",
          ["Conversations and messages; streaming tool loop; tools; retrieval with citations; prepare_action.",
+          "Chat attachments (upload, scan, parse, content blocks) and web search (tenant policy, url citations).",
           "Prompt caching, usage tracking, cancellation, refusal handling; agent evaluation set.",
           "**Exit:** Ask Sense answers portfolio and submission questions with citations and creates drafts "
           "that appear in Approvals."]),
-        ("Phase 5 - Nudges and Teams (3 weeks)",
-         ["Nudge rules engine (scheduled + events), dedupe, preferences, web SSE delivery.",
-          "Teams app, bot, conversation references, proactive install, nudge and approval cards with Universal "
-          "Actions, card updates, bot chat routed to the agent.",
-          "**Exit:** SLA-risk nudge arrives in Teams; approving the card sends the email and updates the web UI."]),
+        ("Phase 5 - Nudges and Teams view (2 weeks)",
+         ["Nudge rules engine (scheduled + events), severity rules, dedupe, web SSE delivery.",
+          "Teams view: delegated Graph chat list, messages and send; the Sense feed of nudges and approval cards.",
+          "**Exit:** an SLA-risk nudge appears in the web app with the right severity; approving its card in the "
+          "Teams view sends the email; the user's Teams chats are listed and a reply sent from Sense arrives in "
+          "Teams."]),
         ("Phase 6 - Integrations and onboarding (2-3 weeks)",
          ["Rater and PAS adapters for the first design-partner carrier; renewal feed; CAT vendor adapter.",
-          "Tenant onboarding flow (admin consent, mailbox restriction check, Teams install, defaults).",
+          "Tenant onboarding flow (admin consent, mailbox restriction check, Teams chat consent, defaults).",
           "Settings endpoints: integrations connect/disconnect, guidelines with predicate authoring, nudge rules.",
           "**Exit:** a second tenant onboarded end to end without engineering help; isolation tests green."]),
         ("Phase 7 - Hardening and launch (2-3 weeks)",
          ["Load and failure testing, DR drill (restore PostgreSQL to point in time), runbooks, alerts.",
           "Security review, penetration test, data retention jobs, SOC 2 evidence collection.",
-          "Production environment, blue/green release, Outlook add-in (optional).",
+          "Production environment, blue/green release.",
           "**Exit:** go-live with the first carrier."]),
     ]
     for title, items in plan:
@@ -243,11 +248,12 @@ def add(st):
         ["`AZURE_CLIENT_ID`", "managed identity client id", "all"],
         ["`ENTRA_API_CLIENT_ID`", "Sense API app id", "api, worker"],
         ["`ENTRA_API_CERT_NAME`", "Key Vault certificate name for Graph/OBO", "api, worker"],
-        ["`BOT_APP_ID`, `BOT_CERT_NAME`", "Azure Bot app id / certificate", "bot, worker"],
         ["`GRAPH_NOTIFICATION_URL`", "https://api.sense.ai/api/graph/notifications", "scheduler"],
         ["`ANTHROPIC_API_KEY`", "from Key Vault, injected as secret", "api, worker"],
         ["`SENSE_MODEL_CLASSIFY` / `_EXTRACT` / `_SUMMARY` / `_AGENT`", "claude-opus-5-5", "worker, api"],
         ["`EMBEDDINGS_PROVIDER`, `EMBEDDINGS_MODEL`", "voyage / model name", "worker, api"],
+        ["`AGENT_ATTACHMENT_MAX_MB`, `AGENT_ATTACHMENT_MAX_FILES`", "25, 10", "api"],
+        ["`AGENT_WEB_SEARCH_DEFAULT_MAX_USES`", "5 (tenant setting can lower it)", "api"],
         ["`PIPELINE_TENANT_CONCURRENCY`", "5", "worker"],
         ["`NUDGE_SCHEDULE_CRON`", "*/5 * * * *", "scheduler"],
         ["`CORS_ORIGINS`", "https://app.sense.ai,http://localhost:4300", "api (dev only; APIM in prod)"],
@@ -261,10 +267,9 @@ def add(st):
                                                                                                 "(creates run, stage received)"],
         ["`pipeline-stages`", "queue (sessions)", "{tenantId, runId, stage, attempt}", "pipeline-worker"],
         ["`action-execute`", "queue (sessions)", "{tenantId, actionId}", "action-executor"],
-        ["`nudge-deliver`", "queue", "{tenantId, nudgeId, channel}", "nudge-engine delivery workers"],
         ["`domain-events`", "topic", "submission.created, submission.status_changed, submission.assigned, "
                                      "action.created, action.approved, action.sent, action.failed, "
-                                     "missing_info.resolved, broker.replied", "nudge-engine, teams card updater, "
+                                     "missing_info.resolved, broker.replied", "nudge-engine, "
                                                                               "dashboard refresher, analytics"],
     ], [1.3, 1.1, 2.3, 1.3], font=7.8)
     st.code("""

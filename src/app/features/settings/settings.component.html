@@ -52,30 +52,20 @@
                   </dl>
                 }
 
-                @if (i.scopes?.length) {
-                  <div class="row wrap gap-4">
-                    <span class="xs faint">Graph scopes</span>
-                    @for (s of i.scopes; track s) { <span class="scope mono">{{ s }}</span> }
-                  </div>
-                }
-
                 @if (i.id === 'outlook') {
                   <div class="note">
                     <i class="bi bi-info-circle"></i>
-                    <span>A Microsoft Graph change-notification subscription on the inbox triggers the Sense pipeline for every new email: classify, extract, enrich, appetite, triage, then route.</span>
+                    <span>Every new email in this mailbox is picked up automatically. Sense reads it, checks appetite, scores the risk and assigns it to the right underwriter.</span>
                   </div>
                 }
                 @if (i.id === 'teams') {
                   <div class="note">
                     <i class="bi bi-info-circle"></i>
-                    <span>The Sense bot (Bot Framework) posts proactive nudges and approval requests as Adaptive Cards and accepts one-click actions and questions in chat.</span>
+                    <span>Your Teams chats appear inside Sense, next to nudges and approval requests. Approve with one click or ask Sense a question right in the chat.</span>
                   </div>
                 }
 
                 <div class="row mt-4">
-                  @if (i.connected) {
-                    <button class="btn btn-sm" disabled title="Available once the backend is connected"><i class="bi bi-arrow-repeat"></i>Sync now</button>
-                  }
                   <button class="btn btn-sm ml-auto" [ngClass]="i.connected ? 'btn-danger-ghost' : 'btn-primary'" (click)="toggleConnection(i)" [disabled]="busy() === i.id">
                     @if (busy() === i.id) {
                       <i class="bi bi-arrow-repeat spin"></i>{{ i.connected ? 'Disconnecting…' : 'Connecting…' }}
@@ -148,18 +138,17 @@
     @case ('workspace') {
       <div class="grid grid-2">
         <div class="card">
-          <div class="card-header"><h3><i class="bi bi-building"></i>Tenant</h3></div>
+          <div class="card-header"><h3><i class="bi bi-building"></i>Organization</h3></div>
           <div class="card-body">
             <div class="row gap-12 mb-16">
               <span class="tenant-logo">{{ env.tenant.logoText }}</span>
               <div>
                 <div class="strong">{{ env.tenant.name }}</div>
-                <div class="xs muted">Tenant ID <span class="mono">{{ env.tenant.id }}</span></div>
+                <div class="xs muted">Submissions mailbox · {{ env.microsoft.submissionsMailbox }}</div>
               </div>
             </div>
             <p class="small muted">
-              Sense is multi-tenant. Each carrier or MGA has its own mailbox, Teams app installation, appetite rules and branding.
-              The tenant is sent on every API call as <code class="mono">X-Tenant-Id</code>.
+              Your organization's mailbox, Teams app, appetite guidelines and branding are set up once and shared by your whole underwriting team.
             </p>
           </div>
         </div>
@@ -190,39 +179,6 @@
           </div>
         </div>
 
-        <div class="card env-card">
-          <div class="card-header"><h3><i class="bi bi-hdd-network"></i>Environment &amp; backend</h3></div>
-          <div class="card-body col gap-12">
-            <dl class="kv">
-              <dt>Data source</dt>
-              <dd>
-                @if (env.useMockApi) {
-                  <span class="pill pill-warning"><i class="bi bi-database"></i>Mock API (demo data)</span>
-                } @else {
-                  <span class="pill pill-success"><i class="bi bi-cloud-check"></i>Live backend</span>
-                }
-              </dd>
-              <dt>API base URL</dt><dd class="mono">{{ env.apiBaseUrl }}</dd>
-              <dt>Graph endpoint</dt><dd class="mono">{{ env.microsoft.graphBaseUrl }}</dd>
-              <dt>Production build</dt><dd>{{ env.production ? 'Yes' : 'No' }}</dd>
-            </dl>
-            <div class="callout">
-              <i class="bi bi-lightbulb"></i>
-              <div class="small">
-                <b>Switching to the real backend</b>
-                <ol>
-                  <li>Set <code class="mono">useMockApi: false</code> and <code class="mono">apiBaseUrl</code> in <code class="mono">src/environments/environment.base.ts</code> (production builds already use the live API).</li>
-                  <li>Every screen depends on the abstract APIs in <code class="mono">core/api/api.contracts.ts</code>. <code class="mono">core/api/api.providers.ts</code> swaps the mock classes for the HTTP ones, and you can migrate one API at a time.</li>
-                  <li>Adapt any DTO differences in <code class="mono">core/api/http/mappers.ts</code>. Components stay unchanged.</li>
-                  <li>Wire MSAL in <code class="mono">core/auth/auth.service.ts</code> for Entra ID SSO and Graph tokens.</li>
-                </ol>
-              </div>
-            </div>
-            @if (env.useMockApi) {
-              <button class="btn btn-danger-ghost btn-sm" style="align-self: flex-start" (click)="resetDemo()"><i class="bi bi-arrow-counterclockwise"></i>Reset demo data</button>
-            }
-          </div>
-        </div>
       </div>
     }
   }

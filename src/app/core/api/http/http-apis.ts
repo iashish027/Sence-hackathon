@@ -8,6 +8,7 @@ import {
   ActionStatus,
   AgentAction,
   AgentContext,
+  ChatAttachment,
   AgentStreamEvent,
   AppetiteGuideline,
   Channel,
@@ -125,9 +126,6 @@ export class HttpNudgesApi extends NudgesApi {
   markAllRead(): Observable<void> {
     return this.http.post<void>(`${API}/nudges/read-all`, {});
   }
-  snooze(id: string, hours: number): Observable<void> {
-    return this.http.post<void>(`${API}/nudges/${id}/snooze`, { hours });
-  }
   rules(): Observable<NudgeRule[]> {
     return this.http.get<NudgeRule[]>(`${API}/nudges/rules`);
   }
@@ -176,6 +174,11 @@ export class HttpAgentApi extends AgentApi {
   }
   remove(id: string): Observable<void> {
     return this.http.delete<void>(`${API}/agent/conversations/${id}`);
+  }
+  upload(file: File): Observable<ChatAttachment> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<ChatAttachment>(`${API}/agent/attachments`, form);
   }
   send(conversationId: string, text: string, context: AgentContext): Observable<AgentStreamEvent> {
     return from(this.auth.getApiToken()).pipe(

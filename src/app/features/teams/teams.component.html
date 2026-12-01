@@ -1,16 +1,16 @@
 <div class="page teams-page">
   <div class="page-header">
     <div>
-      <h1>Sense in Microsoft Teams</h1>
-      <p class="subtitle">Where underwriters already are: nudges, Q&amp;A and one-click approvals.</p>
+      <h1>Teams</h1>
+      <p class="subtitle">Your Teams chats, Sense nudges and one-click approvals, inside the workspace.</p>
     </div>
   </div>
 
   <div class="banner">
     <i class="bi bi-microsoft-teams"></i>
     <div class="grow">
-      <b>Preview of the Sense app inside Microsoft Teams (Graph + Bot Framework).</b>
-      Nudges and approvals are delivered as Adaptive Cards; button clicks post back to Sense, so nothing is sent until you approve.
+      <b>Microsoft Teams, connected to Sense.</b>
+      Your chats show up here next to Sense nudges and approval cards, and nothing is sent until you approve.
     </div>
     <span class="pill pill-teams"><i class="bi bi-plug"></i>Connected</span>
   </div>
@@ -150,13 +150,13 @@
           }
 
           @if (chat.kind === 'bot') {
-            <div class="divider-label"><span>Ask Sense in Teams</span></div>
+            <div class="divider-label"><span>Ask Sense</span></div>
           }
         </div>
 
         @if (chat.kind === 'bot') {
           <div class="bot-chat">
-            <sense-chat [compact]="true" channel="teams" placeholder="Message Sense in Teams…" />
+            <sense-chat [compact]="true" channel="teams" placeholder="Message Sense…" />
           </div>
         } @else {
           <div class="composer">

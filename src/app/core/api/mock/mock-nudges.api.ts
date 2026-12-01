@@ -45,17 +45,6 @@ export class MockNudgesApi extends NudgesApi {
     });
   }
 
-  snooze(id: string, hours: number): Observable<void> {
-    return defer(() => {
-      const n = this.db.nudges.find((x) => x.id === id);
-      if (n) {
-        n.snoozedUntil = new Date(Date.now() + hours * 3600_000).toISOString();
-        n.read = true;
-      }
-      return respond(undefined as void, 60);
-    });
-  }
-
   rules(): Observable<NudgeRule[]> {
     return defer(() => respond(this.db.nudgeRules));
   }

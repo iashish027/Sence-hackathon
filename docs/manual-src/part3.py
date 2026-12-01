@@ -18,8 +18,9 @@ def add(st):
         ["Pipeline", "`pipeline_runs`, `pipeline_stage_events`"],
         ["Tenant configuration", "`appetite_guidelines`, `triage_config`, `sla_policies`, `routing_rules`, "
                                  "`nudge_rules`, `integrations`, `required_fields`"],
-        ["Agent and approvals", "`conversations`, `chat_messages`, `agent_actions`, `action_events`"],
-        ["Nudges and Teams", "`nudges`, `nudge_deliveries`, `teams_conversation_refs`, `teams_card_refs`"],
+        ["Agent and approvals", "`conversations`, `chat_messages`, `chat_attachments`, `agent_actions`, "
+                                "`action_events`"],
+        ["Nudges", "`nudges` (Teams chats are read live from Graph and not stored)"],
         ["Reliability and audit", "`outbox`, `idempotency_keys`, `audit_log`, `llm_usage`"],
     ], [1.5, 4.5])
     st.h2("Extensions and conventions")
@@ -66,7 +67,7 @@ create table users (
   authority_limit  numeric(16,2) not null default 0,       -- CurrentUser.authorityLimit
   roles            text[] not null default '{}',           -- cached from token, refreshed at sign-in
   status           text not null default 'active' check (status in ('active','disabled')),
-  preferences      jsonb not null default '{}',            -- quiet hours, nudge channel overrides
+  preferences      jsonb not null default '{}',            -- UI and notification preferences
   last_seen_at     timestamptz,
   unique (tenant_id, entra_oid)
 );
@@ -397,9 +398,10 @@ create table nudge_rules (                                -- NudgeRule
   id text primary key, tenant_id uuid not null references tenants(id),
   type text not null, name text not null, description text not null,
   enabled boolean not null default true,
-  channels text[] not null default '{web}',
+  channels text[] not null default '{web}',              -- only 'web' is used today (kept for the UI contract)
   threshold text,                                         -- display text e.g. '4h before SLA'
   params jsonb not null default '{}'                      -- machine form e.g. {"hoursBefore":4}
+                                                          -- optional {"severity":"warning"} override (chapter 14)
 );
 
 create table integrations (                               -- IntegrationStatus
@@ -430,10 +432,26 @@ create table chat_messages (                              -- ChatMessage
   role text not null check (role in ('user','assistant')),
   content text not null,                                  -- markdown shown in UI
   at timestamptz not null default now(),
-  steps jsonb, action_ids text[], citations jsonb,
+  steps jsonb, action_ids text[],
+  citations jsonb,                                        -- [{label, submissionId?, doc?, url?}]; url = web source
+  attachment_ids text[] not null default '{}',            -- user messages: files attached to this message
+  web_search boolean not null default false,              -- user messages: web search was on for this message
   llm_content jsonb,                                      -- raw Claude content blocks (tool_use/results) for replay
   usage jsonb                                             -- tokens, model, latency
 );
+
+create table chat_attachments (                           -- ChatAttachment (POST /agent/attachments)
+  id text primary key, tenant_id uuid not null references tenants(id),
+  user_id uuid not null references users(id),             -- only the uploader may use it
+  conversation_id text references conversations(id) on delete cascade,  -- set when first sent
+  name text not null, content_type text not null, size_bytes bigint not null,
+  sha256 text not null, blob_path text not null,
+  scan_status text not null default 'pending' check (scan_status in ('pending','clean','infected','failed')),
+  text_extract_path text,                                 -- parsed text for Word/Excel/CSV/email files
+  anthropic_file_id text,                                 -- Files API id, reused on later turns (optional)
+  created_at timestamptz not null default now(), linked_at timestamptz
+);
+create index on chat_attachments (tenant_id, user_id, created_at desc);
 
 create table agent_actions (                              -- AgentAction
   id text primary key, tenant_id uuid not null references tenants(id),
@@ -472,35 +490,15 @@ create table nudges (                                     -- Nudge
   type text not null, severity text not null check (severity in ('critical','warning','info','success')),
   title text not null, body text not null,
   at timestamptz not null default now(),
-  read boolean not null default false, snoozed_until timestamptz,
+  read boolean not null default false,
   submission_id text references submissions(id),
   suggested_action jsonb,
-  delivered_via text[] not null default '{}',
+  delivered_via text[] not null default '{web}',          -- always {web} today (no Teams/Outlook delivery)
   dedupe_key text not null,                               -- e.g. 'sla_risk:sub_123:2026-11-28'
   unique (tenant_id, user_id, dedupe_key)
 );
 create index on nudges (tenant_id, user_id, read, at desc);
 
-create table nudge_deliveries (
-  id bigserial primary key, tenant_id uuid not null references tenants(id),
-  nudge_id text not null references nudges(id) on delete cascade,
-  channel text not null, status text not null check (status in ('pending','sent','failed','skipped')),
-  external_id text, error text, attempted_at timestamptz
-);
-
-create table teams_conversation_refs (                    -- needed for proactive bot messages
-  id text primary key, tenant_id uuid not null references tenants(id),
-  user_id uuid references users(id), scope text not null check (scope in ('personal','channel','groupChat')),
-  conversation_id text not null, service_url text not null, reference jsonb not null,
-  updated_at timestamptz not null default now(),
-  unique (tenant_id, conversation_id)
-);
-
-create table teams_card_refs (                            -- lets us update a card after approval elsewhere
-  id bigserial primary key, tenant_id uuid not null references tenants(id),
-  action_id text references agent_actions(id), nudge_id text references nudges(id),
-  conversation_ref_id text not null references teams_conversation_refs(id), activity_id text not null
-);
 """)
     st.h2("Reliability, audit and cost tables")
     st.code("""
@@ -544,8 +542,8 @@ begin
     'extracted_fields','missing_info','locations','loss_history','coverages','timeline_events',
     'document_chunks','pipeline_runs','pipeline_stage_events','appetite_guidelines','required_fields',
     'triage_config','sla_policies','routing_rules','nudge_rules','integrations','conversations',
-    'chat_messages','agent_actions','action_events','nudges','nudge_deliveries',
-    'teams_conversation_refs','teams_card_refs','outbox','idempotency_keys','audit_log','llm_usage'])
+    'chat_messages','chat_attachments','agent_actions','action_events','nudges',
+    'outbox','idempotency_keys','audit_log','llm_usage'])
   loop
     execute format('alter table %I enable row level security', t);
     execute format('alter table %I force row level security', t);
@@ -614,4 +612,6 @@ select to_char(date_trunc('week', received_at), 'Mon DD') as label,
         ["`t-{tenantId}/docs/{submissionId}/{docId}/original.{ext}`", "Attachment as received", "retention policy"],
         ["`t-{tenantId}/docs/{submissionId}/{docId}/parsed.json`", "Per-page text, tables, form fields", "same"],
         ["`t-{tenantId}/generated/{actionId}/...`", "Generated quote letters, decline letters (PDF)", "same"],
+        ["`t-{tenantId}/chat/{userId}/{attachmentId}/original.{ext}`", "File attached in Ask Sense", "with conversation"],
+        ["`cache:teams:{tenantId}:{userId}:chats`", "Short cache of the user's Graph chat list (Teams view)", "60 s"],
     ], [2.6, 2.6, 0.8])

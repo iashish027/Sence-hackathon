@@ -48,10 +48,8 @@ export class LandingComponent {
     { icon: 'bi-alarm', label: 'SLA tracking' },
   ];
 
-  readonly segments = ['Carriers', 'MGAs', 'Wholesalers', 'Program administrators', 'Specialty & E&S', 'Reinsurers'];
-
   readonly stats = [
-    { value: 'Minutes', unit: 'not days', label: 'from broker email to a triaged, decision-ready submission' },
+    { value: 'Every', unit: 'submission', label: 'read, triaged and made decision-ready, so nothing stays buried in the inbox' },
     { value: '90%+', unit: 'fields', label: 'of ACORD, SOV and loss-run data extracted without re-keying' },
     { value: '2×', unit: 'capacity', label: 'more submissions reviewed per underwriter, with the same team' },
     { value: '0', unit: 'surprises', label: 'SLA breaches that slip by. Sense nudges you before they happen' },
@@ -88,14 +86,14 @@ export class LandingComponent {
 
   readonly steps = [
     { icon: 'bi-envelope-arrow-down', title: 'Broker emails your submissions inbox', body: 'Sense subscribes to shared Outlook mailboxes through Microsoft Graph. No forwarding rules or portals required.' },
-    { icon: 'bi-cpu', title: 'The pipeline extracts & enriches', body: 'Classify, extract, geocode and add hazard scores, firmographics and web intel within minutes of arrival.' },
+    { icon: 'bi-cpu', title: 'The pipeline extracts & enriches', body: 'Every email is classified, extracted, geocoded and enriched with hazard scores, firmographics and web intel automatically.' },
     { icon: 'bi-bullseye', title: 'Appetite, triage & missing info', body: 'Rules and scoring run against your guidelines. Gaps are flagged and a broker request is drafted.' },
-    { icon: 'bi-send-check', title: 'Routed to the right underwriter', body: 'Assigned by authority, LOB and workload, then announced in Teams with a one-click summary card.' },
+    { icon: 'bi-send-check', title: 'Routed to the right underwriter', body: 'Assigned by authority, LOB and workload, then added to their queue with a one-click summary card.' },
   ];
 
   readonly nudges = [
     { icon: 'bi-alarm-fill', tone: 'danger', title: 'SLA breached', body: 'Renewal quote was due 4h ago. Draft is ready.' },
-    { icon: 'bi-person-up', tone: 'warning', title: 'Referral pending 26h', body: 'Nudge your manager without leaving Teams.' },
+    { icon: 'bi-person-up', tone: 'warning', title: 'Referral pending 26h', body: 'Nudge your manager with one click.' },
     { icon: 'bi-reply-fill', tone: 'info', title: 'Broker follow-up', body: 'Broker replied with the VIN schedule. Asking for an indication.' },
     { icon: 'bi-arrow-repeat', tone: 'primary', title: 'Renewal in 30 days', body: 'No updated SOV yet. Request it now?' },
     { icon: 'bi-check2-circle', tone: 'success', title: 'Status change', body: 'Broker accepted the quote. Ready to bind.' },
@@ -103,7 +101,7 @@ export class LandingComponent {
 
   readonly agentActions = [
     { icon: 'bi-file-earmark-text', title: 'Quotes', body: 'Priced through your rating engine, with subjectivities for missing items.' },
-    { icon: 'bi-person-up', title: 'Referral notes', body: 'Strengths, concerns and a recommendation, posted to your manager in Teams.' },
+    { icon: 'bi-person-up', title: 'Referral notes', body: 'Strengths, concerns and a recommendation, sent to your manager for sign-off.' },
     { icon: 'bi-x-octagon', title: 'Decline letters', body: 'Constructive, guideline-cited, replied in the broker\'s original thread.' },
     { icon: 'bi-envelope', title: 'Broker emails', body: 'Info requests and follow-ups that keep deals moving.' },
   ];
@@ -119,8 +117,8 @@ export class LandingComponent {
 
   readonly testimonials = [
     { quote: 'Our underwriters used to open a submission and start typing. Now they open it and start underwriting.', name: 'Head of Property', org: 'Specialty carrier' },
-    { quote: 'The Teams nudges changed our referral turnaround overnight. Managers approve from their phone in seconds.', name: 'Chief Underwriting Officer', org: 'Regional MGA' },
-    { quote: 'Declines used to take a day because nobody wanted to write them. Sense drafts them, we click approve.', name: 'Underwriting Manager', org: 'E&S wholesaler' },
+    { quote: 'Nudges and approvals sit right next to the submission now. Referrals stopped stalling in someone\'s inbox.', name: 'Chief Underwriting Officer', org: 'Regional MGA' },
+    { quote: 'Nobody wanted to write declines, so they sat in the queue. Sense drafts them, we click approve.', name: 'Underwriting Manager', org: 'E&S wholesaler' },
   ];
 
   constructor() {

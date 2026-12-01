@@ -24,7 +24,7 @@
         @if (breached().length) {
           <b class="text-danger">{{ breached()[0].insuredName }}</b> has breached its SLA.
         }
-        {{ queuedMail().length }} new email{{ queuedMail().length === 1 ? '' : 's' }} waiting for the pipeline,
+        {{ queuedMail().length }} new email{{ queuedMail().length === 1 ? '' : 's' }} waiting to be processed,
         {{ approvals.pendingCount() }} draft{{ approvals.pendingCount() === 1 ? '' : 's' }} ready for approval and
         {{ slaRisk().length }} submission{{ slaRisk().length === 1 ? '' : 's' }} due within 12h.
       </p>
@@ -78,7 +78,7 @@
               <th>Triage</th>
               <th>Appetite</th>
               <th>Status</th>
-              <th class="right">Premium</th>
+              <th class="right">TIV</th>
               <th>SLA</th>
             </tr>
           </thead>
@@ -97,7 +97,7 @@
                 <td><sense-triage [score]="s.triageScore" [band]="s.triageBand" /></td>
                 <td><sense-appetite [fit]="s.appetiteFit" /></td>
                 <td><sense-status [status]="s.status" /></td>
-                <td class="right num">{{ s.targetPremium | money: 'compact' }}</td>
+                <td class="right num">{{ s.tiv | money: 'compact' }}</td>
                 <td><sense-sla [dueAt]="s.slaDueAt" [closed]="s.status === 'quoted'" /></td>
               </tr>
             }
@@ -112,7 +112,7 @@
         <a class="btn btn-ghost btn-sm" routerLink="/app/nudges">All</a>
       </div>
       <div class="nudge-list">
-        @for (n of nudges.visible().slice(0, 6); track n.id) {
+        @for (n of nudges.nudges().slice(0, 6); track n.id) {
           <a class="nudge" [routerLink]="n.submissionId ? ['/app/submissions', n.submissionId] : ['/app/nudges']" (click)="nudges.markRead(n.id)">
             <span class="nicon" [ngClass]="'sev-' + n.severity"><i class="bi" [ngClass]="icons[n.type]"></i></span>
             <span class="grow">

@@ -22,8 +22,8 @@ npm run build        # production build -> uses the real HTTP APIs (environment.
 | `/app/sense` | Ask Sense | Claude-style agent chat: streamed answers, visible tool steps, citations, inline approval cards |
 | `/app/approvals` | Approvals (human in the loop) | Quotes, referral notes, decline letters, info requests and broker emails: review, edit, approve & send, or reject |
 | `/app/nudges` | Nudge center | SLA breaches, pending referrals, broker follow-ups, renewals, status changes; per-rule delivery channels |
-| `/app/teams` | Teams preview | Sense bot in Teams: adaptive-card nudges, one-click approvals, Q&A |
-| `/app/settings` | Settings | Integrations (Outlook, Teams, rater, CAT, PAS), appetite guidelines, workspace / environment |
+| `/app/teams` | Teams | The user's Teams chats inside Sense, next to nudges, approval cards and Q&A |
+| `/app/settings` | Settings | Integrations (Outlook, Teams, rater, CAT, PAS), appetite guidelines, workspace |
 
 `Ctrl/⌘ + K` opens the **Ask Sense** side panel from any screen. New nudges are "pushed" every ~75s in mock mode, so you can watch the toasts arrive.
 
@@ -39,7 +39,7 @@ src/app
 │   │   ├── mock/            In-memory implementations + MockDb (shared state, so side effects propagate)
 │   │   └── http/            Real implementations (HttpClient + fetch-based SSE) + DTO mappers
 │   ├── mock-data/           Dummy submissions, emails, nudges, drafts, Teams chats (dates relative to "now")
-│   ├── integrations/graph/  Microsoft Graph client (mail, attachments, reply, sendMail, chats, adaptive cards)
+│   ├── integrations/graph/  Microsoft Graph client (mail, attachments, reply, sendMail, chats)
 │   ├── auth/                AuthService (MSAL placeholder) + interceptor (bearer + X-Tenant-Id)
 │   └── state/               App-wide signal stores: approvals, nudges (+ realtime stream), toasts, session, Ask Sense panel
 ├── layout/                  Shell: sidebar, top bar, notification bell, toasts, global Ask Sense drawer
@@ -66,7 +66,9 @@ Regenerate it with `python docs/manual-src/build.py docs/Sense_Backend_Implement
    domain models, adapt it in `core/api/http/mappers.ts`.
 4. **Streaming** (agent replies, pipeline progress, nudges) uses Server-Sent Events. Each `data:` frame is one
    JSON event:
-   - Agent: `POST /agent/conversations/{id}/messages` → `AgentStreamEvent` (`step` | `token` | `citation` | `action` | `done`)
+   - Agent: `POST /agent/conversations/{id}/messages` → `AgentStreamEvent` (`step` | `token` | `citation` | `action` | `done`).
+     Files attached in chat are uploaded first with `POST /agent/attachments` (multipart, field `file`) and passed as
+     `context.attachmentIds`; `context.webSearch: true` lets the agent search the web, returning web sources as citations with a `url`.
    - Pipeline: `POST /pipeline/runs` → `GET /pipeline/runs/{runId}/events` → `PipelineEvent`
    - Nudges: `GET /nudges/stream` → `Nudge`
 5. **Auth**: replace the body of `core/auth/auth.service.ts` with `@azure/msal-browser`
@@ -79,13 +81,13 @@ Regenerate it with `python docs/manual-src/build.py docs/Sense_Backend_Implement
   `users/{submissionsMailbox}/mailFolders('inbox')/messages` (`changeType: created`). The webhook fetches the
   message and attachments, runs the extraction pipeline, stores the submission and pushes `PipelineEvent`s and
   `Nudge`s to the UI over SSE.
-- **Teams:** a Teams app with a bot sends proactive **Adaptive Cards** (nudges, approvals) and receives
-  `Action.Execute` callbacks. Approving in Teams calls the same `POST /actions/{id}/approve` endpoint, so
-  web, Outlook and Teams share one human-in-the-loop queue.
+- **Teams:** Sense reads and sends the user's Teams chats through Graph (`/me/chats`,
+  `/chats/{id}/messages`) and shows them inside the workspace. There is no Teams bot: nudges and approvals
+  live in Sense, and every approval goes through `POST /actions/{id}/approve` in one human-in-the-loop queue.
 - **Browser (delegated):** `GraphClient` covers user-scoped calls such as replying in the broker's thread
   or sending from the underwriter's own mailbox.
 
-Scopes: `Mail.Read`, `Mail.ReadWrite`, `Mail.Send`, `Chat.ReadWrite`, `ChannelMessage.Send`, `TeamsActivity.Send`, `User.Read`.
+Scopes: `Mail.Read`, `Mail.ReadWrite`, `Mail.Send`, `Chat.ReadWrite`, `ChannelMessage.Send`, `User.Read`.
 
 ## Human in the loop
 

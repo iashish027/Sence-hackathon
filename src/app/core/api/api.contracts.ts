@@ -3,6 +3,7 @@ import {
   ActionStatus,
   AgentAction,
   AgentContext,
+  ChatAttachment,
   AgentStreamEvent,
   AppetiteGuideline,
   Conversation,
@@ -73,8 +74,6 @@ export abstract class NudgesApi {
   abstract markRead(id: string): Observable<void>;
   /** POST /nudges/read-all */
   abstract markAllRead(): Observable<void>;
-  /** POST /nudges/{id}/snooze  { hours } */
-  abstract snooze(id: string, hours: number): Observable<void>;
   /** GET /nudges/rules */
   abstract rules(): Observable<NudgeRule[]>;
   /** PUT /nudges/rules/{id} */
@@ -106,14 +105,20 @@ export abstract class AgentApi {
   /** DELETE /agent/conversations/{id} */
   abstract remove(id: string): Observable<void>;
   /**
+   * POST /agent/attachments  (multipart/form-data, field "file")  -> ChatAttachment
+   * Files are uploaded as soon as they are attached; send() then passes their ids in context.attachmentIds.
+   */
+  abstract upload(file: File): Observable<ChatAttachment>;
+  /**
    * POST /agent/conversations/{id}/messages  { text, context }  -> text/event-stream of AgentStreamEvent
+   * context.webSearch lets the agent search the public web; web sources come back as citations with a url.
    * The stream completes after the `done` event.
    */
   abstract send(conversationId: string, text: string, context: AgentContext): Observable<AgentStreamEvent>;
 }
 
 export abstract class TeamsApi {
-  /** GET /teams/chats  (backend proxies Graph /me/chats + bot conversation) */
+  /** GET /teams/chats  (backend proxies Graph /me/chats via OBO + adds the Sense feed of nudges and approval cards) */
   abstract chats(): Observable<TeamsChat[]>;
   /** POST /teams/chats/{id}/messages  { text } */
   abstract send(chatId: string, text: string): Observable<TeamsMessage>;

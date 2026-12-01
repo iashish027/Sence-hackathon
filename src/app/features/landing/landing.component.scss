@@ -126,11 +126,6 @@
 }
 @keyframes marquee { to { transform: translateX(-50%); } }
 
-/* ---------- Segments ---------- */
-.segments { padding-top: 40px; padding-bottom: 12px; }
-.seg-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 36px; margin-top: 16px; }
-.seg { font-size: 17px; font-weight: 700; color: #a3a9b8; letter-spacing: -0.01em; }
-
 /* ---------- Sections ---------- */
 .section { padding-top: 80px; padding-bottom: 80px; }
 .section.alt { background: var(--bg); }
@@ -194,7 +189,7 @@
 .t-success { background: var(--success-50); color: var(--success); }
 .n-title { font-weight: 700; font-size: 13px; }
 .n-body { font-size: 12px; color: var(--text-2); }
-.n-ch { color: var(--teams); font-size: 16px; }
+.n-ch { color: #a3a9b8; font-size: 16px; }
 
 /* ---------- Agents ---------- */
 .agents-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; h2 { font-size: 36px; line-height: 1.15; letter-spacing: -0.03em; font-weight: 800; margin: 10px 0 6px; } }

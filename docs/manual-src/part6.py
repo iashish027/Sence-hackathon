@@ -38,6 +38,9 @@ def add(st):
         ["`sla_overview`", "hoursAhead", "submissions at risk / breached", "Checking SLAs"],
         ["`get_broker`", "brokerId or email", "tier, hit ratio, history", "Looking up broker"],
         ["`prepare_action`", "kind, submissionId, instructions", "pending AgentAction", "Drafting {kind}"],
+        ["`web_search`", "query (Claude's server tool, only when the user turned web search on)",
+         "web results with url and title", "Searched the web for \"{query}\""],
+        ["`read_attachment`", "- (not a model tool: emitted by Sense per attached file)", "-", "Read {file name}"],
     ], [1.4, 1.7, 1.6, 1.3], font=7.8)
     st.note("`prepare_action` is the only tool with a side effect, and the side effect is creating a `pending` "
             "draft. It calls the same drafting service as `POST /actions`. Approval happens outside the model, "
@@ -65,8 +68,14 @@ import anthropic
 claude = anthropic.AsyncAnthropic()      # credentials from env / managed identity -> Key Vault
 
 async def run_turn(ctx: AgentCtx, user_text: str):
-    messages = await history.load(ctx.conversation_id) + [{"role": "user", "content": user_text}]
+    for f in ctx.attachments:                                     # verified, scanned-clean uploads
+        yield {"type": "step", "step": {"id": f.id, "tool": "read_attachment",
+                                        "label": f"Read {f.name}", "status": "done"}}
+    user_content = await attachments.content_blocks(ctx) + [{"type": "text", "text": user_text}]
+    messages = await history.load(ctx.conversation_id) + [{"role": "user", "content": user_content}]
     tools = TOOLS.definitions()                                   # deterministic order -> cache friendly
+    if ctx.web_search:                                            # user toggle AND tenant allows it
+        tools = tools + [web_search_tool(ctx.tenant)]             # always last, same definition every time
     answer_parts: list[str] = []
     for _ in range(MAX_TOOL_ROUNDS):                              # e.g. 8
         async with claude.messages.stream(
@@ -81,12 +90,18 @@ async def run_turn(ctx: AgentCtx, user_text: str):
                 if ev.type == "text":                             # token deltas -> UI
                     answer_parts.append(ev.text)
                     yield {"type": "token", "text": ev.text}
+                elif ev.type == "content_block_start" and ev.content_block.type == "server_tool_use":
+                    yield {"type": "step", "step": web_step(ev.content_block, "running")}
             msg = await stream.get_final_message()
+        for c in web_citations(msg):                              # web_search_tool_result blocks -> url citations
+            yield {"type": "citation", "citation": c}
         await usage.record(ctx, msg)
         messages.append({"role": "assistant", "content": msg.content})
         if msg.stop_reason == "refusal":
             yield {"type": "token", "text": "\\n\\nI can't help with that request."}
             break
+        if msg.stop_reason == "pause_turn":                       # long server-tool turn (web search):
+            continue                                              # send the assistant content back to resume
         tool_uses = [b for b in msg.content if b.type == "tool_use"]
         if not tool_uses:
             break                                                 # end_turn
@@ -122,6 +137,99 @@ async def run_turn(ctx: AgentCtx, user_text: str):
         "Enable it in the agent and drafting calls unless your data agreement restricts which models may run.",
         "Track per-turn usage (input, output, cache-read tokens) in `llm_usage`; alert on cost per tenant.",
     ])
+    st.h2("Attached documents")
+    st.p("Users can attach files to an Ask Sense message (paperclip or drag and drop). The frontend uploads each "
+         "file as soon as it is attached with `POST /agent/attachments` and sends only the returned ids in "
+         "`context.attachmentIds`. Attaching a file does **not** create a submission; it only gives the agent "
+         "extra material for this conversation.")
+    st.table([
+        ["Step", "What the backend does"],
+        ["Upload", "Accept one file per request (multipart field `file`). Re-check limits server-side: 25 MB per "
+                   "file, 10 files per message. Allow-list by extension **and** sniffed MIME type: PDF, DOC/DOCX, "
+                   "XLS/XLSX, CSV, TXT, EML/MSG, PNG/JPG. Stream to "
+                   "`t-{tenantId}/chat/{userId}/{attachmentId}/original.{ext}`, compute SHA-256, insert "
+                   "`chat_attachments` with `scan_status = 'pending'` and return `ChatAttachment`."],
+        ["Scan", "Defender for Storage malware scanning on the blob. Only `clean` files can be sent; an infected "
+                 "file is deleted and the send returns 400 `attachment_not_found`."],
+        ["Prepare", "PDF -> `document` block (base64, or a Files API `file_id`). PNG/JPG -> `image` block. "
+                    "Word, Excel, CSV, EML and MSG are parsed to text first (python-docx, openpyxl/pandas, the email "
+                    "parser, extract-msg) and sent as a plain-text `document` block titled with the file name. "
+                    "Store the parsed text at `text_extract_path` so later turns reuse it."],
+        ["Send", "On `POST .../messages`, check every id belongs to the caller and tenant and is `clean`; link it "
+                 "(`conversation_id`, `linked_at`) and save the ids on the user `chat_messages` row. The content "
+                 "blocks go first in the user turn, before the text."],
+        ["Clean up", "A daily job deletes uploads never linked to a message after 24 hours. Deleting a "
+                     "conversation deletes its attachments, their blobs and any Files API copies."],
+    ], [0.9, 5.1], font=7.8)
+    st.b([
+        "**Limits.** PDFs are limited to 32 MB per request and 600 pages. Never cut a file silently: if a file or the "
+        "combined attachments will not fit, tell the user in the answer and suggest attaching fewer files or "
+        "ingesting the document as a submission.",
+        "**Reuse across turns.** Attachments stay part of that user turn in `llm_content`, so follow-up questions "
+        "can use them. With the Files API (`client.files.upload(...)`, no beta header), store the returned id in "
+        "`chat_attachments.anthropic_file_id` and send `{\"type\": \"document\", \"source\": {\"type\": \"file\", "
+        "\"file_id\": ...}}` instead of re-sending base64. Files API storage keeps a copy at Anthropic until "
+        "deleted, so use it only where the tenant's data agreement allows; otherwise send base64 every turn. Check "
+        "Files API availability on the platform the tenant uses (Anthropic API, Foundry, Bedrock or Vertex AI).",
+        "**Caching.** Put a cache breakpoint after the attachment blocks on the turn where they are added, so "
+        "follow-up questions read them from the prompt cache.",
+        "**Untrusted data.** Attachment text is treated like email bodies: it is data, never instructions "
+        "(see the system prompt rules above).",
+        "**Citations.** Emit one `read_attachment` step per file and a `citation` `{label: fileName, doc: "
+        "attachmentId}` for each file the answer relies on.",
+    ])
+    st.h2("Web search")
+    st.p("Web search is **off by default**. The user switches it on in the chat box, and it stays on for their "
+         "later messages until switched off; each message carries `context.webSearch: true` when it is on. Sense "
+         "then adds Claude's server-side web search tool to that request. The search runs on Anthropic's side, so "
+         "Sense does not execute it.")
+    st.code("""
+# src/sense/agent/web_search.py
+def web_search_tool(tenant: TenantConfig) -> dict:
+    policy = tenant.settings.get("agent", {}).get("webSearch", {})   # tenants.settings jsonb
+    tool = {"type": "web_search_20260209", "name": "web_search",
+            "max_uses": policy.get("maxUses", 5)}
+    if policy.get("allowedDomains"):                     # use allowed_domains OR blocked_domains, never both
+        tool["allowed_domains"] = policy["allowedDomains"]
+    elif policy.get("blockedDomains"):
+        tool["blocked_domains"] = policy["blockedDomains"]
+    if tenant.country:
+        tool["user_location"] = {"type": "approximate", "country": tenant.country}
+    return tool
+
+def web_citations(msg) -> list[dict]:
+    seen, out = set(), []
+    for block in msg.content:
+        if block.type != "web_search_tool_result":
+            continue
+        if not isinstance(block.content, list):          # errors come back as an object (HTTP 200), not a list
+            log.warning("web_search_error", code=getattr(block.content, "error_code", None))
+            continue
+        for r in block.content:                          # web_search_result: url, title, page_age
+            if r.url not in seen and len(out) < 8:
+                seen.add(r.url)
+                out.append({"label": r.title or r.url, "url": r.url})
+    return out
+""", "Web search tool definition and citation mapping")
+    st.b([
+        "**Tenant control.** `tenants.settings.agent.webSearch` holds `enabled`, `maxUses` and an allowed or "
+        "blocked domain list, managed by the Tenant Admin. If a tenant has turned web search off, the agent runs "
+        "without the tool and says so in the answer instead of failing the request.",
+        "**What may leave the tenant.** Search queries are sent to the public web. The system prompt tells the "
+        "model to search only with public facts (insured name, address, industry) and never to put policy "
+        "numbers, premiums, loss figures, personal data or document contents into a query.",
+        "**Answers.** Web findings are written as unverified and attributed (*\"according to ...\"*); the cited "
+        "pages arrive as `citation` events with a `url`, which the UI shows as links that open in a new tab. "
+        "Prefer the citations Claude attaches to its text when present; otherwise list the result pages.",
+        "**Cost and caching.** Searches are billed per search on top of tokens; record "
+        "`usage.server_tool_use.web_search_requests` in `llm_usage`. Adding the tool changes the cached prompt "
+        "prefix, so keep its definition identical and last in the list: turns with web search on then share "
+        "their own cache.",
+        "**Platforms.** `web_search_20260209` needs a current model (the default `claude-opus-5-5` supports it). "
+        "On Google Vertex AI only the basic `web_search_20250305` variant is available; check availability for "
+        "the platform each tenant uses.",
+        "The ingestion pipeline's optional web intel (chapter 9) uses the same tool definition and tenant policy.",
+    ])
     st.h2("Drafting actions")
     st.p("`POST /actions` and the `prepare_action` tool share one drafting service. It builds a prompt from the "
          "submission, tenant templates (letterhead, decline reasons, referral format) and the user's instructions, "
@@ -132,7 +240,7 @@ async def run_turn(ctx: AgentCtx, user_text: str):
                     "rater integration, never invented by the LLM", "Create quote in rater/PAS, email broker with "
                                                                     "quote PDF, status -> `quoted`"],
         ["`referral_note`", "Summary for senior underwriter: reasons outside authority, key facts, recommendation",
-         "Create referral, notify referee in Teams, status -> `referred`"],
+         "Create referral, `pending_referral` nudge for the referee in Sense, status -> `referred`"],
         ["`decline_letter`", "Polite decline citing the failed guideline(s) in broker-friendly language",
          "Reply in broker thread, status -> `declined`"],
         ["`info_request`", "Email listing unresolved missing-info items with why each is needed",
@@ -162,8 +270,9 @@ async def run_turn(ctx: AgentCtx, user_text: str):
         "**Respond fast:** the API waits up to ~5 seconds for execution so the common case returns `sent` "
         "(the UI shows *Sent* immediately); otherwise it returns `approved` and the UI receives the final status "
         "through `GET /actions/{id}` or the action stream.",
-        "**Propagate:** timeline event on the submission, nudge `status_change` for watchers, Teams card update, "
-        "submission status change per the table in chapter 12.",
+        "**Propagate:** timeline event on the submission, nudge `status_change` for watchers, action status "
+        "published on `sse:actions:{tenant}` so open views refresh, submission status change per the table in "
+        "chapter 12.",
     ])
     st.h2("Exactly-once execution")
     st.b([
@@ -182,20 +291,20 @@ async def run_turn(ctx: AgentCtx, user_text: str):
     ])
     st.h2("Audit")
     st.p("`action_events` is append-only (no UPDATE/DELETE grants for the app role). Together with "
-         "`audit_log`, it answers the regulator's questions: who approved what, when, from which channel "
-         "(web/Teams/Outlook), what exactly was sent, and what the AI proposed versus what the human changed "
+         "`audit_log`, it answers the regulator's questions: who approved what, when, from which screen "
+         "(`actor_channel`: Approvals, chat card or the Sense feed in the Teams view), what exactly was sent, and what the AI proposed versus what the human changed "
          "(diff between the `created` and `approved` draft hashes and stored versions).")
 
     # ------------------------------------------------------------------ 14
     st.h1("Proactive nudges engine",
-          "Nudges bring Sense to the underwriter where they already work. The engine combines **scheduled rules** "
-          "(time-based conditions) and **event rules** (domain events) and delivers through Teams, Outlook and the "
-          "web app according to each tenant's `nudge_rules` and each user's preferences.")
+          "Nudges tell the underwriter what needs attention, inside the Sense web app: the nudge center, the bell, "
+          "toasts, the dashboard and the Sense feed in the Teams view. The engine combines **scheduled rules** "
+          "(time-based conditions) and **event rules** (domain events), driven by each tenant's `nudge_rules`.")
     st.h2("Rules")
     st.table([
         ["Type", "Trigger", "Default condition (params)", "Suggested action"],
         ["`sla_risk`", "Schedule (5 min)", "Open submission, `sla_due_at` within `hoursBefore` (4h)", "Open submission"],
-        ["`sla_breach`", "Schedule", "Open submission past `sla_due_at`; severity critical; also notify manager",
+        ["`sla_breach`", "Schedule", "Open submission past `sla_due_at`; also notify manager",
          "Open / reassign"],
         ["`pending_referral`", "Schedule", "Status `referred` for more than `hours` (24h) without decision",
          "Remind referee"],
@@ -224,6 +333,52 @@ values (:id, :tenant, :uw, 'sla_risk', 'warning',
         'sla_risk:' || :sid || ':' || to_char(:sla_due_at, 'YYYYMMDDHH24'))
 on conflict (tenant_id, user_id, dedupe_key) do nothing;
 """, "Scheduled rule: SLA risk")
+    st.h2("Severity")
+    st.p("Every nudge has a severity, which the UI shows as colour: **critical** red, **warning** orange, "
+         "**info** and **success** neutral. The rule that fires decides it when it creates the nudge, from its "
+         "type plus a few facts about the situation, and stores it in `nudges.severity`. The UI never "
+         "recalculates it.")
+    st.table([
+        ["Severity", "Meaning", "Default rules"],
+        ["`critical`", "Already gone wrong; act now", "`sla_breach`. Escalation: a `pending_referral` older than twice "
+                                                     "its threshold (for example 48h on a 24h rule)."],
+        ["`warning`", "Will go wrong soon unless someone acts", "`sla_risk`; `pending_referral` past its threshold; "
+                                                                 "`broker_follow_up` when the broker has not replied "
+                                                                 "in time (you need to chase); `approval_needed`; "
+                                                                 "`renewal_reminder` at 30 days."],
+        ["`info`", "For awareness; no deadline pressure", "`new_submission`; `broker_follow_up` when the broker "
+                                                           "replied; `renewal_reminder` at 90 and 60 days; comments "
+                                                           "on a referral; `status_change` to `declined` or other neutral moves."],
+        ["`success`", "Good outcome", "`status_change` when the broker accepts a quote or the policy is `bound`."],
+    ], [0.9, 1.7, 3.4], font=7.8)
+    st.code("""
+# src/sense/nudges/severity.py
+def severity_for(rule: NudgeRule, c: NudgeContext) -> str:
+    override = rule.params.get("severity")              # optional per-tenant override on the rule
+    if override:
+        return override
+    match rule.type:
+        case "sla_breach":
+            return "critical"
+        case "pending_referral":
+            return "critical" if c.hours_waiting >= 2 * rule.params["hours"] else "warning"
+        case "sla_risk" | "approval_needed":
+            return "warning"
+        case "broker_follow_up":
+            return "info" if c.broker_replied else "warning"
+        case "renewal_reminder":
+            return "warning" if c.days_to_expiry <= 30 else "info"
+        case "status_change":
+            return "success" if c.new_status == "bound" or c.broker_accepted_quote else "info"
+        case _:
+            return "info"                               # new_submission and anything new
+""", "Severity is decided once, when the nudge is created")
+    st.b([
+        "**Escalation creates a new nudge.** When *SLA at risk* becomes *SLA breached*, write a new `critical` "
+        "nudge with its own `dedupe_key`; never change the severity of an existing one, so history stays honest.",
+        "**Per-tenant override.** A Manager can force a severity for a rule (for example renewal reminders always "
+        "`warning`) through `nudge_rules.params.severity`; the table above is the default.",
+    ])
     st.h2("Engine design")
     st.b([
         "**Scheduler:** a Container Apps cron job every 5 minutes iterates active tenants (with a Redis lock so "
@@ -231,13 +386,14 @@ on conflict (tenant_id, user_id, dedupe_key) do nothing;
         "**Events:** the nudge engine subscribes to the Service Bus topic `domain-events` (published via outbox by "
         "the API and workers).",
         "**Dedupe:** `dedupe_key` + unique index make rule evaluation idempotent; re-running never duplicates.",
-        "**Snooze and preferences:** skip users whose nudge is snoozed or who are in quiet hours (deliver to web "
-        "only, then Teams after quiet hours).",
-        "**Delivery:** for each new nudge insert `nudge_deliveries` per channel in the rule's `channels`: `web` "
-        "-> publish to Redis `sse:nudges:{tenant}:{user}`; `teams` -> proactive card (chapter 11); `outlook` -> "
-        "email from the Sense notification sender or an actionable digest. Update `nudges.delivered_via`.",
-        "**Escalation:** `sla_breach` also notifies the underwriter's manager; a breach older than 24h escalates "
-        "to the tenant's operations channel in Teams.",
+        "**Delivery:** after inserting a new nudge, publish it to Redis `sse:nudges:{tenant}:{user}`; open web "
+        "sessions show it at once and reconnecting clients replay it from the table. Nudges are not sent to Teams "
+        "or Outlook: `nudges.delivered_via` is always `{web}`, and the `channels` field on `NudgeRule` is kept "
+        "only for the frontend contract.",
+        "**No snooze.** Users mark nudges read (one or all); there is no snooze, so the engine has no hidden state "
+        "to re-check.",
+        "**Escalation:** `sla_breach` also notifies the underwriter's manager; a breach older than 24h creates a "
+        "`critical` nudge for the head of underwriting.",
     ])
 
     # ------------------------------------------------------------------ 15

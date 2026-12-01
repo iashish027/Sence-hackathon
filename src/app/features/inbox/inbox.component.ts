@@ -41,7 +41,7 @@ export class InboxComponent implements OnInit {
   readonly mailbox = environment.microsoft.submissionsMailbox;
   readonly bandMeta = BAND_META;
   readonly skippedEvents: PipelineEvent[] = [
-    { stage: 'received', status: 'done', message: 'Captured from mailbox', at: '' },
+    { stage: 'received', status: 'done', message: 'Picked up from your inbox', at: '' },
     { stage: 'classify', status: 'failed', message: 'Not a submission. Skipped', at: '' },
   ];
   messages = signal<MailMessage[]>([]);
@@ -143,8 +143,8 @@ export class InboxComponent implements OnInit {
         });
       },
       error: () => {
-        this.patchPipeline(id, { state: 'failed', error: 'Pipeline failed' });
-        this.toast.error('Pipeline failed', 'The email could not be processed.');
+        this.patchPipeline(id, { state: 'failed', error: 'Could not process this email' });
+        this.toast.error('Could not process this email', 'Please try again.');
       },
     });
     this.subs.set(id, sub);

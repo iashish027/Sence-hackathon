@@ -13,9 +13,9 @@ import { ChatComponent } from '../../shared/ui/chat.component';
 type CardAction = NonNullable<TeamsCard['actions']>[number];
 
 /**
- * Preview of the Sense app inside Microsoft Teams.
- * In production: Graph (/me/chats, /chats/{id}/messages) + a Bot Framework bot that
- * sends proactive Adaptive Cards and receives Action.Execute callbacks.
+ * Teams view inside the Sense workspace: the user's Teams chats (via Graph) shown next to
+ * Sense nudges and approval cards. Approvals are handled here, not in the Teams client.
+ * In production: Graph /me/chats and /chats/{id}/messages (delegated).
  */
 @Component({
   selector: 'sense-teams',
@@ -89,13 +89,13 @@ export class TeamsComponent implements OnInit {
         next: (a) => {
           this.preparing.set(false);
           this.createdActions.update((m) => ({ ...m, [chat.id]: [...(m[chat.id] ?? []), a.id] }));
-          this.toast.info('Sense prepared a draft in Teams', 'Review and approve it right in the chat.');
+          this.toast.info('Sense prepared a draft', 'Review and approve it right in the chat.');
         },
         error: () => this.preparing.set(false),
       });
       return;
     }
-    this.toast.info(`"${btn.label}" sent`, 'In production this posts an Action.Execute back to the Sense bot.');
+    this.toast.info(`"${btn.label}" sent`, 'In production this calls the Sense API to carry out the action.');
   }
 
   send(chat: TeamsChat): void {

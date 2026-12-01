@@ -6,7 +6,7 @@
       <div>
         <h2>Submissions inbox</h2>
         <div class="xs muted">
-          <i class="bi bi-broadcast text-success"></i> Live via Microsoft Graph · {{ mailbox }}
+          <i class="bi bi-broadcast text-success"></i> Connected · {{ mailbox }}
         </div>
       </div>
     </div>
@@ -97,22 +97,22 @@
             <span class="sense-mark" style="width: 26px; height: 26px"><i class="bi bi-stars"></i></span>
             <div class="grow">
               <div class="strong small">Sense for Outlook</div>
-              <div class="xs muted">Submission intake pipeline</div>
+              <div class="xs muted">Submission intake</div>
             </div>
           </div>
 
           <div class="addin-body">
             @if (m.pipeline.state === 'not_submission') {
-              <div class="note"><i class="bi bi-info-circle"></i> Sense classified this email as <b>not a submission</b> ({{ m.pipeline.confidence | pct }} confidence). No action needed.</div>
+              <div class="note"><i class="bi bi-info-circle"></i> Sense determined this email is <b>not a submission</b>. No action needed.</div>
               <sense-pipeline class="mt-12" [events]="skippedEvents" />
             } @else if (m.pipeline.state === 'queued' && !isRunning()) {
               <div class="cta-box">
                 <i class="bi bi-envelope-paper-heart"></i>
                 <div class="strong mt-8">New submission detected</div>
                 <p class="xs muted mt-4">
-                  In production this runs automatically when the Graph webhook fires. Run it now to extract, enrich, check appetite and triage.
+                  Sense will read the email and attachments, check appetite, score the risk and assign it.
                 </p>
-                <button class="btn btn-primary w-full mt-12" (click)="run(m.id)"><i class="bi bi-lightning-charge"></i>Run Sense pipeline</button>
+                <button class="btn btn-primary w-full mt-12" (click)="run(m.id)"><i class="bi bi-lightning-charge"></i>Process with Sense</button>
               </div>
               <sense-pipeline class="mt-16" [events]="[]" />
             } @else if (isRunning() || (events().length && !submission())) {
@@ -173,7 +173,7 @@
                 }
 
                 <details class="mt-12">
-                  <summary class="xs strong muted">Pipeline run</summary>
+                  <summary class="xs strong muted">What Sense did</summary>
                   <sense-pipeline class="mt-8" [events]="events()" [completed]="!events().length" />
                 </details>
               </div>

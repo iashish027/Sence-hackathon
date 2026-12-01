@@ -266,8 +266,8 @@ data = Extraction.model_validate_json(next(b.text for b in msg.content if b.type
         "assigned), set the Outlook category *Sense: Processed* on the original email (`PATCH /messages/{id}` "
         "`{categories:[...]}`), set `mail_messages.pipeline_state = 'completed'`.",
         "**Notify:** outbox event `submission.created` -> nudge-engine creates a `new_submission` nudge for the "
-        "assignee (Teams card + web toast). Final event: *Assigned to {name} - posted to Teams* with "
-        "`submissionId` (the UI uses it to open the submission).",
+        "assignee (nudge center + web toast). Final event: *Assigned to {name}* with `submissionId` (the UI uses "
+        "it to open the submission).",
     ])
     st.h2("Model and cost control")
     st.b([
@@ -343,7 +343,8 @@ async def graph_notifications(request: Request, validationToken: str | None = No
                                                                                            "OBO (`/me/...`)"],
         ["New email", "`POST /users/{mbx}/sendMail` or `/me/sendMail`", "App or OBO"],
         ["Large attachment (> 3 MB)", "`POST .../attachments/createUploadSession` on the draft", "App or OBO"],
-        ["Install Teams app for user", "`POST /users/{id}/teamwork/installedApps`", "App"],
+        ["Teams view: list chats", "`GET /me/chats?$expand=members,lastMessagePreview&$top=50`", "OBO"],
+        ["Teams view: read / send", "`GET /chats/{id}/messages?$top=50`, `POST /chats/{id}/messages`", "OBO"],
         ["Batch", "`POST /$batch` (up to 20 requests)", "Either"],
     ], [1.6, 3.4, 1.0])
     st.h2("Throttling and resilience")
@@ -355,112 +356,79 @@ async def graph_notifications(request: Request, validationToken: str | None = No
         "Use immutable ids so messages keep their id when users move them between folders.",
         "Log `request-id` and `client-request-id` response headers for Microsoft support cases.",
     ])
-    st.h2("Outlook add-in (phase 2)")
-    st.p("The frontend's *Sense for Outlook* pane can be shipped as an **Office Add-in** (task pane) so "
-         "underwriters see extraction, appetite, triage and actions next to the email in Outlook desktop, web and "
-         "mobile. The add-in hosts a route of the same Angular app (`/addin/message`), uses Office.js to get the "
-         "item's `internetMessageId`, and calls `GET /mailbox/messages?internetMessageId=` to find the "
-         "submission. Authentication uses nested app authentication (NAA) with MSAL so the user is not prompted "
-         "again. Deploy centrally through the Microsoft 365 admin center (integrated apps).")
+    st.h2("Outlook inside Sense (no add-in)")
+    st.p("Underwriters work with the submissions mailbox in the Sense **Inbox** screen; there is no Outlook "
+         "add-in. The *Sense for Outlook* pane next to each email is part of the Sense web app. sense-api serves "
+         "the mailbox from `mail_messages` (kept current by the subscription and delta sync above), and replies "
+         "approved in Sense are sent through Graph in the broker's original thread, so brokers and colleagues "
+         "still see a normal Outlook conversation.")
 
     # ------------------------------------------------------------------ 11
     st.h1("Microsoft Teams integration",
-          "In Teams, Sense is a bot that underwriters chat with and that proactively sends nudges and approval "
-          "cards. Approving inside Teams calls the same approval service as the web app, so there is one "
-          "human-in-the-loop queue across channels.")
-    st.h2("Building blocks")
+          "Sense does **not** run a bot inside Teams. It brings Teams into Sense instead: the **Teams view** in "
+          "the web app shows the underwriter's own Teams chats, read and sent through Microsoft Graph on the "
+          "user's behalf, next to a Sense feed of nudges and approval cards. Nudges, approvals and Ask Sense all "
+          "live in the Sense web app, so there is one human-in-the-loop queue.")
+    st.h2("What the Teams view shows")
     st.table([
-        ["Piece", "Details"],
-        ["Azure Bot resource", "Multi-tenant bot registration; messaging endpoint `https://api.sense.ai/api/teams/messages`; "
-                               "Microsoft Teams channel enabled."],
-        ["Bot code", "Microsoft 365 Agents SDK for Python (Microsoft's successor to the Bot Framework SDK, "
-                     "whose support has ended). Runs as the `bot` container."],
-        ["Teams app package", "`manifest.json` + icons, published to each customer's org app catalog (or the "
-                              "Teams Store for wider distribution). Scopes: personal, team, groupChat."],
-        ["Adaptive Cards", "Version 1.5 cards with Universal Actions (`Action.Execute`) so cards can be refreshed "
-                           "and updated for every viewer after a decision."],
-        ["Conversation references", "Stored on install (`installationUpdate` / `conversationUpdate`) in "
-                                    "`teams_conversation_refs`; required for proactive messages."],
-    ], [1.6, 4.4])
+        ["Item in the view", "Where it comes from", "Notes"],
+        ["The user's chats (`kind: 'person'`)", "Graph `GET /me/chats` (OBO, delegated `Chat.ReadWrite`)",
+         "Name from the chat topic or the other members; `preview` from `lastMessagePreview`; `unread` from "
+         "`viewpoint.lastMessageReadDateTime`."],
+        ["Messages in a chat", "Graph `GET /chats/{id}/messages` (newest first, page with `@odata.nextLink`)",
+         "Map to `TeamsMessage`: `from.user.displayName`, `createdDateTime`, sanitised `body.content`."],
+        ["Sending a reply", "Graph `POST /chats/{id}/messages` `{body:{contentType:'html', content}}`",
+         "Sent as the signed-in user, exactly as if typed in Teams."],
+        ["The Sense feed (`kind: 'bot'`, id `sense`)", "Sense's own tables: the user's recent `nudges` and "
+                                                         "pending `agent_actions`", "Rendered as `TeamsCard`s "
+         "(nudge, approval). Buttons call the normal `/actions/{id}/approve` and `/reject` endpoints. Nothing "
+         "from this feed is posted into Teams."],
+        ["Ask Sense panel in the view", "Normal agent endpoints with `context.channel = 'teams'`",
+         "The channel only records where the conversation started; history shows in Ask Sense too."],
+    ], [1.6, 2.1, 2.3], font=7.8)
     st.code("""
-{
-  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
-  "manifestVersion": "1.17", "version": "1.0.0", "id": "<teams-app-guid>",
-  "developer": { "name": "Sense", "websiteUrl": "https://sense.ai",
-                 "privacyUrl": "https://sense.ai/privacy", "termsOfUseUrl": "https://sense.ai/terms" },
-  "name": { "short": "Sense", "full": "Sense - AI underwriting workbench" },
-  "description": { "short": "Submissions, nudges and approvals in Teams",
-                   "full": "Ask Sense about submissions, get SLA and referral nudges, approve drafts." },
-  "icons": { "color": "color.png", "outline": "outline.png" }, "accentColor": "#5245E4",
-  "bots": [{ "botId": "<bot-app-id>", "scopes": ["personal", "team", "groupChat"],
-             "supportsFiles": false, "isNotificationOnly": false,
-             "commandLists": [{ "scopes": ["personal"], "commands": [
-               { "title": "my queue", "description": "Show my priority queue" },
-               { "title": "briefing", "description": "Today's briefing" },
-               { "title": "summarize", "description": "Summarize a submission, e.g. summarize SUB-2026-01482" }]}]}],
-  "permissions": ["identity", "messageTeamMembers"],
-  "validDomains": ["app.sense.ai"],
-  "webApplicationInfo": { "id": "<sense-api-client-id>", "resource": "api://app.sense.ai/<sense-api-client-id>" }
-}
-""", "Teams app manifest (abbreviated)")
-    st.h2("Message handling")
-    st.steps([
-        "Activity arrives at `/api/teams/messages`; the SDK validates the token.",
-        "Resolve the Sense user from `from.aadObjectId` + `conversation.tenantId` (same mapping as web sign-in). "
-        "Unknown user -> reply with a sign-in/onboarding card.",
-        "Plain text -> forward to the agent service with `context.channel = 'teams'` and the user's identity. "
-        "Send a typing indicator, then the answer. Personal chats support streamed bot replies; otherwise send the "
-        "final message once complete.",
-        "If the agent produced actions, render each as an **approval card** (below) instead of a text link.",
-        "Persist both the user message and the reply in a Sense conversation (channel `teams`) so the web Teams "
-        "preview (`GET /teams/chats`) and Ask Sense history show the same thread.",
-    ])
-    st.h2("Approval card and Universal Actions")
-    st.code("""
-{
-  "type": "AdaptiveCard", "version": "1.5",
-  "refresh": { "action": { "type": "Action.Execute", "verb": "refreshAction",
-                           "data": { "actionId": "act_01J..." } }, "userIds": [] },
-  "body": [
-    { "type": "TextBlock", "text": "Approval needed - Decline letter", "weight": "Bolder", "size": "Medium" },
-    { "type": "TextBlock", "text": "Harbor Logistics - SUB-2026-01482", "isSubtle": true, "spacing": "None" },
-    { "type": "FactSet", "facts": [ { "title": "To", "value": "j.ortiz@acmebrokers.com" },
-                                     { "title": "Effect", "value": "Email broker and set status to Declined" },
-                                     { "title": "Confidence", "value": "92%" } ] },
-    { "type": "TextBlock", "text": "Dear Jordan, thank you for the submission...", "wrap": true, "maxLines": 6 }
-  ],
-  "actions": [
-    { "type": "Action.Execute", "title": "Approve & send", "verb": "approve", "style": "positive",
-      "data": { "actionId": "act_01J..." } },
-    { "type": "Action.Execute", "title": "Reject", "verb": "reject", "style": "destructive",
-      "data": { "actionId": "act_01J..." } },
-    { "type": "Action.OpenUrl", "title": "Edit in Sense", "url": "https://app.sense.ai/app/approvals?id=act_01J..." }
-  ]
-}
-""", "Approval card (Adaptive Card 1.5)")
+# src/sense/teams/router.py  (simplified)
+@router.get("/teams/chats", response_model=list[TeamsChat])
+async def list_chats(principal = Depends(current_user)):
+    cached = await redis.get(f"cache:teams:{principal.tenant_id}:{principal.user_id}:chats")
+    if cached:
+        graph_chats = json.loads(cached)
+    else:
+        token = await obo.token_for(principal, scopes=["Chat.ReadWrite"])
+        graph_chats = await graph.get("/me/chats", token,
+                                      params={"$expand": "members,lastMessagePreview", "$top": 50})
+        await redis.set(f"cache:teams:{principal.tenant_id}:{principal.user_id}:chats",
+                        json.dumps(graph_chats), ex=60)
+    feed = await sense_feed.build(principal)            # nudges + pending actions as TeamsCard messages
+    return [feed] + [map_graph_chat(c, principal) for c in graph_chats["value"]]
+
+@router.post("/teams/chats/{chat_id}/messages", response_model=TeamsMessage)
+async def send(chat_id: str, body: SendText, principal = Depends(current_user)):
+    if chat_id == "sense":                              # the Sense feed: answer with the agent, stay in Sense
+        return await agent.reply_as_message(principal, body.text, channel="teams")
+    token = await obo.token_for(principal, scopes=["Chat.ReadWrite"])
+    msg = await graph.post(f"/chats/{chat_id}/messages", token,
+                           json={"body": {"contentType": "html", "content": html_escape(body.text)}})
+    return map_graph_message(msg, principal)
+""", "Teams view endpoints")
+    st.h2("Rules")
     st.b([
-        "`Action.Execute` sends an `invoke` activity named `adaptiveCard/action` with `verb` and `data`. The bot "
-        "calls `ApprovalsService.approve(actionId, user)` - the **same** code path as `POST /actions/{id}/approve` "
-        "(authority check, audit, idempotency).",
-        "The invoke response returns an updated card (*Approved by Alex Morgan - sent 10:42*) that replaces the "
-        "original for everyone in the conversation.",
-        "If the action was approved elsewhere (web), the action service looks up `teams_card_refs` and updates "
-        "the card through the connector client (`update_activity`), so nobody approves a stale card.",
-        "`refresh.userIds` empty plus the `refreshAction` verb lets Teams fetch a user-specific view (for example "
-        "hide buttons from users without authority).",
+        "**Delegated access only.** Chats are read with the user's own token (on-behalf-of). Sense never uses "
+        "application permissions for chats and can never see a chat the user could not open in Teams.",
+        "**Do not store Teams messages.** Proxy them from Graph on demand; keep at most the 60-second chat-list "
+        "cache in Redis. Teams content is not indexed, embedded or used as agent context unless the user pastes it "
+        "into Ask Sense.",
+        "**Sanitise HTML.** Graph returns message bodies as HTML; run them through the same allow-list sanitiser "
+        "as email bodies before returning them to the browser.",
+        "**Throttling.** Honour `429` with `Retry-After`. While a chat is open the UI refreshes it every 10-15 "
+        "seconds; Graph change notifications for chat messages can replace polling later, but they need encrypted "
+        "resource data and are not required for launch.",
+        "**Approvals stay in Sense.** The Sense feed's approve and reject buttons use the same endpoints, "
+        "authority checks and audit as the Approvals screen (chapter 13).",
+        "**Connecting.** The Teams integration in Settings is a consent step for the delegated `Chat.ReadWrite` "
+        "scope; there is no app to install and no Azure Bot resource.",
     ])
-    st.h2("Proactive messages (nudges)")
-    st.code("""
-async def send_proactive(tenant_id, user_id, card: dict):
-    ref = await teams_refs.personal_for_user(tenant_id, user_id)
-    if ref is None:
-        await graph.install_app_for_user(tenant_id, user_id)   # triggers installationUpdate -> ref stored
-        raise RetryLater()                                       # nudge delivery retried in ~1 min
-    async def callback(turn_context):
-        resp = await turn_context.send_activity(MessageFactory.attachment(CardFactory.adaptive_card(card)))
-        await teams_card_refs.save(tenant_id, ref.id, resp.id, nudge_id=..., action_id=...)
-    await adapter.continue_conversation(ref.reference, callback, bot_app_id=settings.bot_app_id)
-""", "Proactive card delivery (pseudo-code, Agents SDK style)")
-    st.note("Rate limits for bots apply per conversation (roughly a few messages per second) and per tenant. "
-            "Batch low-severity nudges into a digest card (for example every 30 minutes) and send critical ones "
-            "(SLA breach) immediately.", "info")
+    st.note("Earlier drafts of this manual described a Teams bot with proactive Adaptive Cards and approvals inside "
+            "Teams. That design was dropped: Sense shows Teams inside its own workspace instead. If a tenant later "
+            "asks for notifications inside the Teams client, the nudge engine's delivery step (chapter 14) is the "
+            "only place that would need a new channel.", "info")

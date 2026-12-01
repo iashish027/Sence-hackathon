@@ -35,7 +35,6 @@ export class ShellComponent implements OnInit {
 
   readonly icons = ICONS;
   readonly tenant = environment.tenant;
-  readonly mockMode = environment.useMockApi;
   collapsed = signal(false);
   bellOpen = signal(false);
   userOpen = signal(false);
@@ -51,7 +50,7 @@ export class ShellComponent implements OnInit {
     { path: '/app/teams', label: 'Teams', icon: 'bi-microsoft-teams' },
   ];
 
-  latestNudges = computed(() => this.nudges.visible().slice(0, 6));
+  latestNudges = computed(() => this.nudges.nudges().slice(0, 6));
 
   ngOnInit(): void {
     this.session.load();

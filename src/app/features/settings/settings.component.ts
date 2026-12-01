@@ -6,7 +6,6 @@ import { SettingsApi } from '../../core/api/api.contracts';
 import { AppetiteGuideline, IntegrationStatus, LineOfBusiness } from '../../core/models';
 import { SessionStore } from '../../core/state/session.store';
 import { ToastService } from '../../core/state/toast.service';
-import { MockDb } from '../../core/api/mock/mock-db';
 import { AgoPipe, MoneyPipe } from '../../shared/pipes';
 
 type Tab = 'integrations' | 'guidelines' | 'workspace';
@@ -41,7 +40,6 @@ const LOBS: LineOfBusiness[] = [
 export class SettingsComponent implements OnInit {
   private api = inject(SettingsApi);
   private toast = inject(ToastService);
-  private mockDb = inject(MockDb);
   session = inject(SessionStore);
 
   readonly env = environment;
@@ -83,7 +81,7 @@ export class SettingsComponent implements OnInit {
       next: (updated) => {
         this.integrations.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
         this.busy.set(null);
-        if (updated.connected) this.toast.success(`${updated.name} connected`, 'In production this opens the Microsoft / vendor consent flow.');
+        if (updated.connected) this.toast.success(`${updated.name} connected`);
         else this.toast.info(`${updated.name} disconnected`);
       },
       error: () => {
@@ -108,10 +106,5 @@ export class SettingsComponent implements OnInit {
       this.toast.success('Guideline added', 'Sense will apply it to new submissions in the appetite check.');
     });
     this.newRule = { ...this.newRule, rule: '' };
-  }
-
-  /** Mock mode only: clears the session snapshot and reloads seeded dummy data. */
-  resetDemo(): void {
-    this.mockDb.reset();
   }
 }
