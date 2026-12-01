@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/features/submissions/submission-list.component.scss"],
+  "sourcesContent": [".toolbar {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding: 12px 14px;\n  border-bottom: 1px solid var(--border);\n  flex-wrap: wrap;\n}\n.mine { gap: 8px; white-space: nowrap; cursor: pointer; }\n.totals b { color: var(--text); }\ntr.dim { opacity: 0.55; }\nth .bi { font-size: 11px; margin-left: 2px; }\n"],
+  "mappings": ";AAAA,CAAA;AACE,WAAA;AACA,eAAA;AACA,OAAA;AACA,WAAA,KAAA;AACA,iBAAA,IAAA,MAAA,IAAA;AACA,aAAA;;AAEF,CAAA;AAAQ,OAAA;AAAU,eAAA;AAAqB,UAAA;;AACvC,CAAA,OAAA;AAAY,SAAA,IAAA;;AACZ,EAAA,CAAA;AAAS,WAAA;;AACT,GAAA,CAAA;AAAS,aAAA;AAAiB,eAAA;;",
+  "names": []
+}

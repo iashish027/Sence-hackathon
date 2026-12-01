@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["badges.component.ts"],
+  "sourcesContent": [".tri{display:inline-flex;align-items:center;gap:8px}\n     .bar{width:44px;height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden;display:block}\n     .bar span{display:block;height:100%;border-radius:99px}\n     .num{font-size:13px;min-width:20px}"],
+  "mappings": ";AAAA,CAAA;AAAK,WAAA;AAAoB,eAAA;AAAmB,OAAA;;AACvC,CAAA;AAAK,SAAA;AAAW,UAAA;AAAW,iBAAA;AAAmB,cAAA,IAAA;AAA4B,YAAA;AAAgB,WAAA;;AAC1F,CADA,IACA;AAAU,WAAA;AAAc,UAAA;AAAY,iBAAA;;AACpC,CAAA;AAAK,aAAA;AAAe,aAAA;;",
+  "names": []
+}
